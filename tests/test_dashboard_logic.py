@@ -171,7 +171,8 @@ def test_cause_bar_is_sorted_and_labelled(points):
     bar = fig.data[0]
     assert list(bar.x) == sorted(bar.x, reverse=True)
     assert sum(bar.x) == len(points)
-    assert bar.marker.color == LIGHT["accent"]           # one hue, magnitude
+    assert bar.marker.color == LIGHT["orange"]           # one hue, magnitude; the fire accent
+    assert bar.marker.cornerradius == 4
     assert fig.layout.showlegend is False and fig.layout.yaxis.autorange == "reversed"
 
 
@@ -198,6 +199,7 @@ def test_trend_line_needs_two_days():
     two = pd.concat([one, one.assign(date=pd.Timestamp("2026-09-02"), fires_active=5)], ignore_index=True)
     line = charts.trend_line(two, "fires_active", "light").data[0]
     assert line.line.width == 2 and line.marker.size >= 8 and list(line.y) == [1, 5]
+    assert line.line.color == LIGHT["orange"]
     # A day where the source failed (NaN) is a gap, not a zero.
     gappy = two.assign(fires_active=[1.0, float("nan")])
     assert len(charts.trend_line(gappy, "fires_active", "light").data) == 0
@@ -208,13 +210,14 @@ def test_emphasis_bars_highlight_only_the_latest_year():
     bar = fig.data[0]
     assert list(bar.x) == ["2022", "2023", "2024", "2025"]
     assert list(bar.marker.color) == [LIGHT["context"]] * 3 + [LIGHT["accent"]]
+    assert bar.marker.cornerradius == 4
     assert list(bar.y) == [1647, 2214.4, 3412.8, 6351]
     assert charts.emphasis_bars_by_year(load_indicators(), "no_such_id", "light").layout.annotations
 
 
 def test_dark_charts_use_dark_tokens(points):
     fig = charts.cause_bar(points, "dark")
-    assert fig.data[0].marker.color == DARK["accent"]
+    assert fig.data[0].marker.color == DARK["orange"]
     assert fig.layout.font.color == DARK["text_2"]
 
 

@@ -59,7 +59,7 @@ def horizontal_bars(labels: list[str], values: list[float], mode: str, *, unit: 
     fig = _base(mode, height)
     fig.add_bar(
         y=labels, x=values, orientation="h",
-        marker=dict(color=t["accent"]),
+        marker=dict(color=t["orange"], cornerradius=4),
         text=[f"{v:,.0f}" for v in values], textposition="outside", cliponaxis=False,
         textfont=dict(color=t["text"]),
         hovertemplate="%{y}: %{x:,.0f} " + unit + "<extra></extra>",
@@ -98,8 +98,8 @@ def trend_line(history: pd.DataFrame, column: str, mode: str, *, height: int = 3
     fig = _base(mode, height)
     fig.add_scatter(
         x=frame["date"], y=frame[column], mode="lines+markers", name=label,
-        line=dict(color=t["accent"], width=2),
-        marker=dict(size=8, color=t["accent"], line=dict(color=t["surface"], width=2)),
+        line=dict(color=t["orange"], width=2),
+        marker=dict(size=8, color=t["orange"], line=dict(color=t["surface"], width=2)),
         hovertemplate="%{x|%b %d, %Y}<br>" + label + ": %{y:,.0f}<extra></extra>",
     )
     fig.update_layout(hovermode="x")
@@ -123,7 +123,7 @@ def emphasis_bars_by_year(indicators: pd.DataFrame, indicator_id: str, mode: str
     colours = [t["context"]] * (len(values) - 1) + [t["accent"]]
     fig = _base(mode, height)
     fig.add_bar(
-        x=years, y=values, marker=dict(color=colours),
+        x=years, y=values, marker=dict(color=colours, cornerradius=4),
         text=[f"{v:,.0f}" for v in values], textposition="outside", cliponaxis=False,
         textfont=dict(color=t["text"]),
         hovertemplate="%{x}: %{y:,.1f} " + unit + "<extra></extra>",

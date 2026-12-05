@@ -59,6 +59,24 @@ body {
 .map-note { margin: 0.5rem 0 0.2rem; }
 .reset-filters-link { display: inline-block; font-size: 0.85rem; font-weight: 600; margin: -0.3rem 0 0.9rem; }
 
+/* "Reset map view" sits under a map full of colour and markers, where a plain text link
+   is easy to miss - an outline button reads as a control to press, not a caption. */
+.btn-outline-reset {
+  /* bslib's fill layout (this card uses full_screen) turns every direct child of the
+     card body into a flex item so height-filling widgets like the map can stretch -
+     harmless for those, but it also stretches this link to the full card width unless
+     we opt back out with align-self/flex-none. */
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  align-self: flex-start; flex: 0 0 auto; width: fit-content;
+  border: 1px solid var(--wd-border); border-radius: 6px;
+  padding: 0.3rem 0.8rem; margin: 0.6rem 0 0.9rem;
+  font-size: 0.85rem; font-weight: 600; color: var(--wd-text-2);
+  background: var(--wd-surface); text-decoration: none;
+}
+.btn-outline-reset:hover, .btn-outline-reset:focus-visible {
+  border-color: var(--wd-accent); color: var(--wd-accent); text-decoration: none;
+}
+
 /* Freshness pills */
 .pills { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-bottom: 0.9rem; }
 .pill {

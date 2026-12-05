@@ -56,3 +56,10 @@ runs green in GitHub Actions).
   other three tiles (Active fires, Area burned, Satellite hotspots) are plain magnitudes with no
   inherent good/bad direction, so they stay neutral. The badge carries the colour, never the number
   itself, and is always paired with the tile's own label and value text, not colour alone.
+
+- Made "Reset map view" an outline button instead of a plain text link - under a map full of
+  colour and markers, the link was easy to miss.
+- Switched the "Fires by cause" / "Fires by fire centre" bars and the trend line from the
+  categorical blue to the project's orange fire accent, with a small rounded radius on the bar
+  ends. Blue read as an arbitrary UI colour on a wildfire dashboard; orange already carries that
+  meaning everywhere else in the app (the map, the AI assistant button, the active tab).
