@@ -6,7 +6,11 @@ on:
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: that label moved to 26.04 while Playwright (pinned
+    # below) didn't support installing Chromium's OS deps there yet, which broke the browser
+    # job outright. 24.04 is a stable LTS Playwright fully supports; pinning here too keeps
+    # both jobs on the same, known-good image instead of drifting apart on a future rollover.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,7 +22,7 @@ jobs:
       - run: python -m pytest
 
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
