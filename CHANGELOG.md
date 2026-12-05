@@ -48,3 +48,11 @@ runs green in GitHub Actions).
   cleared on its own, and nothing ever moved the map back to the province-wide starting view either
   - a visitor who clicked around and zoomed in had no way back short of reloading the page. The new
   link clears the selected fire and flies the same `Map` widget back to its starting centre/zoom.
+
+- Colour-coded the two headline KPI tiles that have a real good/bad direction: "Out of control" and
+  "Wildfire evacuation orders" now carry a green check or red "!" badge (the project's existing
+  reserved status colours) depending on whether that count is zero or not, so a visitor can tell
+  at a glance whether either needs attention instead of reading five identical plain numbers. The
+  other three tiles (Active fires, Area burned, Satellite hotspots) are plain magnitudes with no
+  inherent good/bad direction, so they stay neutral. The badge carries the colour, never the number
+  itself, and is always paired with the tile's own label and value text, not colour alone.

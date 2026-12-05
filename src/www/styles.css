@@ -77,6 +77,9 @@ body {
 .st-fresh { background: var(--wd-good); color: #ffffff; }
 .st-degraded, .st-stale { background: var(--wd-warning); }
 .st-missing { background: var(--wd-critical); color: #ffffff; }
+/* Same reserved status colours as the freshness pills above, reused for KPI tiles below. */
+.st-good { background: var(--wd-good); color: #ffffff; }
+.st-critical { background: var(--wd-critical); color: #ffffff; }
 
 /* KPI tiles */
 .kpi-row {
@@ -90,6 +93,7 @@ body {
 .kpi-label { color: var(--wd-text-2); font-size: 0.85rem; }
 .kpi-value { color: var(--wd-text); font-size: 1.75rem; font-weight: 650; line-height: 1.2; margin: 0.15rem 0;
              white-space: nowrap; }
+.kpi-value-flagged { display: flex; align-items: center; gap: 0.4rem; }
 .kpi-sub { color: var(--wd-muted); font-size: 0.8rem; }
 
 /* Until map tiles load (or if they are blocked) show a neutral surface, not Leaflet's default grey */

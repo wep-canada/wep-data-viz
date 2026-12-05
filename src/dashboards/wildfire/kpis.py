@@ -8,6 +8,14 @@ import pandas as pd
 
 DASH = "—"
 
+# Reserved status colours (core/theme.py), never used as plain decoration: a tile only
+# gets one of these when its count has a real good/bad direction for a visitor to react
+# to (are there fires out of control right now, is anyone under an evacuation order).
+# Always paired with the icon below *and* the tile's own label/value text, never colour
+# alone - a screen reader gets the same answer from "Out of control: 0" as a sighted
+# visitor gets from the green check.
+KPI_STATUS_ICON = {"good": "✓", "critical": "!"}
+
 
 @dataclass(frozen=True)
 class Kpi:
@@ -15,6 +23,7 @@ class Kpi:
     label: str
     value: str
     sub: str
+    status: str | None = None  # "good" / "critical", or None for a plain magnitude
 
 
 def fmt_int(value) -> str:
@@ -48,15 +57,21 @@ def compute_kpis(points: pd.DataFrame, evac: pd.DataFrame, hotspot_count: int | 
     if homes > 0:
         orders_sub += f" · about {fmt_int(homes)} homes under order"
 
+    # No data yet -> no status (there is nothing to flag good or bad about a dash).
+    ooc_status = None if ooc is None else ("critical" if ooc > 0 else "good")
+    orders_status = None if not len(evac) else ("critical" if len(orders) > 0 else "good")
+
     return [
         Kpi("active", "Active fires", fmt_int(active),
             f"of {len(points):,} this season" if have_points else "No data yet"),
         Kpi("ooc", "Out of control", fmt_int(ooc),
-            f"{of_note:,} fires of note" if have_points else "No data yet"),
+            f"{of_note:,} fires of note" if have_points else "No data yet",
+            status=ooc_status),
         Kpi("hectares", "Area burned this season", fmt_hectares(hectares),
             "current size, all fires" if have_points else "No data yet"),
         Kpi("orders", "Wildfire evacuation orders", fmt_int(len(orders)) if len(evac) else DASH,
-            orders_sub if len(evac) else "No data yet"),
+            orders_sub if len(evac) else "No data yet",
+            status=orders_status),
         Kpi("hotspots", "Satellite hotspots (24 h)", fmt_int(hotspot_count),
             "BC detections, last 24 hours" if hotspot_count is not None else "No data yet"),
     ]

@@ -20,9 +20,22 @@ NOTICE = (
 
 
 def kpi_tile(kpi: kpi_calc.Kpi):
+    # Colour is reserved for the two tiles with a real good/bad direction (is anything
+    # out of control, is anyone under an evacuation order) and never carried by the
+    # number itself - the icon badge carries it, same pattern as the freshness pills,
+    # so the plain count stays in the ordinary text colour either way.
+    if kpi.status:
+        value = ui.div(
+            ui.span(kpi_calc.KPI_STATUS_ICON[kpi.status], {"aria-hidden": "true"},
+                     class_=f"pill-icon st-{kpi.status}"),
+            ui.span(kpi.value),
+            class_="kpi-value kpi-value-flagged",
+        )
+    else:
+        value = ui.div(kpi.value, class_="kpi-value")
     return ui.div(
         ui.div(kpi.label, class_="kpi-label"),
-        ui.div(kpi.value, class_="kpi-value"),
+        value,
         ui.div(kpi.sub, class_="kpi-sub"),
         class_="kpi",
     )

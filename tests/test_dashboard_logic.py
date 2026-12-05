@@ -127,6 +127,26 @@ def test_kpis_with_no_data_say_so_instead_of_showing_zeros(points, evac):
     tiles = kpis.compute_kpis(empty_points, empty_evac, None)
     assert [t.value for t in tiles] == [kpis.DASH] * 5
     assert all(t.sub == "No data yet" for t in tiles)
+    assert all(t.status is None for t in tiles)               # nothing to flag with no data
+
+
+def test_kpis_flag_out_of_control_fires_and_evacuation_orders(points, evac):
+    by_key = {k.key: k for k in kpis.compute_kpis(points, evac, 25)}
+    # fixture data has at least one "Out of Control" fire and 2 wildfire orders (see above)
+    assert by_key["ooc"].status == "critical"
+    assert by_key["orders"].status == "critical"
+    # tiles with no inherent good/bad direction are never colour-flagged
+    assert by_key["active"].status is None
+    assert by_key["hectares"].status is None
+    assert by_key["hotspots"].status is None
+
+
+def test_kpis_show_good_when_nothing_is_out_of_control_or_under_order(points):
+    calm = points[points["status"] != "Out of Control"].copy()
+    no_orders = pd.DataFrame([{"is_wildfire": True, "status": "Alert", "homes": 0}])
+    by_key = {k.key: k for k in kpis.compute_kpis(calm, no_orders, 25)}
+    assert by_key["ooc"].status == "good"
+    assert by_key["orders"].status == "good"
 
 
 def test_number_formats():
