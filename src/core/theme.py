@@ -26,6 +26,8 @@ LIGHT = {
     "warning": "#fab219",
     "serious": "#ec835a",
     "critical": "#d03b3b",
+    "ember": "#b8791f",        # softer, more golden single-hue for magnitude bar/line charts -
+                                # `orange` stays reserved for marking literal fire status (map, legend, buttons)
 }
 
 DARK = {
@@ -44,6 +46,7 @@ DARK = {
     "warning": "#fab219",
     "serious": "#ec835a",
     "critical": "#d03b3b",
+    "ember": "#dba946",
 }
 
 

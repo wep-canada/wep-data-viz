@@ -76,6 +76,7 @@ body {
 .btn-outline-reset:hover, .btn-outline-reset:focus-visible {
   border-color: var(--wd-accent); color: var(--wd-accent); text-decoration: none;
 }
+.btn-outline-reset .action-icon { margin-right: 0; font-size: 1rem; line-height: 1; }
 
 /* Freshness pills */
 .pills { display: flex; flex-wrap: wrap; gap: 0.4rem 0.6rem; margin-bottom: 0.9rem; }

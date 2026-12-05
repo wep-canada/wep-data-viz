@@ -105,7 +105,11 @@ def _overview_panel():
         ui.card(
             ui.card_header("Fires, evacuations and satellite detections"),
             output_widget("fire_map"),
-            ui.input_action_link("reset_map", "Reset map view", class_="btn-outline-reset"),
+            ui.input_action_link(
+                "reset_map", "Reset map view",
+                icon=ui.span("↺", {"aria-hidden": "true"}),
+                class_="btn-outline-reset",
+            ),
             ui.output_ui("map_note"),
             ui.output_ui("fire_detail"),
             legend(),

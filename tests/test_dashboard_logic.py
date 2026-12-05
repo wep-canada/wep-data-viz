@@ -171,7 +171,7 @@ def test_cause_bar_is_sorted_and_labelled(points):
     bar = fig.data[0]
     assert list(bar.x) == sorted(bar.x, reverse=True)
     assert sum(bar.x) == len(points)
-    assert bar.marker.color == LIGHT["orange"]           # one hue, magnitude; the fire accent
+    assert bar.marker.color == LIGHT["ember"]           # one hue, magnitude; the fire accent
     assert bar.marker.cornerradius == 4
     assert fig.layout.showlegend is False and fig.layout.yaxis.autorange == "reversed"
 
@@ -199,7 +199,7 @@ def test_trend_line_needs_two_days():
     two = pd.concat([one, one.assign(date=pd.Timestamp("2026-09-02"), fires_active=5)], ignore_index=True)
     line = charts.trend_line(two, "fires_active", "light").data[0]
     assert line.line.width == 2 and line.marker.size >= 8 and list(line.y) == [1, 5]
-    assert line.line.color == LIGHT["orange"]
+    assert line.line.color == LIGHT["ember"]
     # A day where the source failed (NaN) is a gap, not a zero.
     gappy = two.assign(fires_active=[1.0, float("nan")])
     assert len(charts.trend_line(gappy, "fires_active", "light").data) == 0
@@ -217,7 +217,7 @@ def test_emphasis_bars_highlight_only_the_latest_year():
 
 def test_dark_charts_use_dark_tokens(points):
     fig = charts.cause_bar(points, "dark")
-    assert fig.data[0].marker.color == DARK["orange"]
+    assert fig.data[0].marker.color == DARK["ember"]
     assert fig.layout.font.color == DARK["text_2"]
 
 
@@ -387,7 +387,7 @@ def test_text_colours_are_readable(mode):
     for name in ("text", "text_2", "muted"):
         for background in ("surface", "page"):
             assert contrast_ratio(t[name], t[background]) >= 4.5, f"{mode}: {name} on {background}"
-    for name in ("accent", "orange", "violet"):
+    for name in ("accent", "orange", "violet", "ember"):
         assert contrast_ratio(t[name], t["surface"]) >= 3.0, f"{mode}: mark colour {name}"
 
 
