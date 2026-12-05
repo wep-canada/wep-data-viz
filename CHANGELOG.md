@@ -43,3 +43,8 @@ runs green in GitHub Actions).
   wildfire. Uses chatlas against Groq's free API tier, so there's no cost to run; off by default
   until a free `GROQ_API_KEY` is set, with no effect on the rest of the dashboard either way (see
   README's "AI assistant" section).
+
+- Added a "Reset map view" link under the map. Clicking a fire marker shows its details and never
+  cleared on its own, and nothing ever moved the map back to the province-wide starting view either
+  - a visitor who clicked around and zoomed in had no way back short of reloading the page. The new
+  link clears the selected fire and flies the same `Map` widget back to its starting centre/zoom.

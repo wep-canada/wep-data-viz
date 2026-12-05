@@ -92,6 +92,7 @@ def _overview_panel():
         ui.card(
             ui.card_header("Fires, evacuations and satellite detections"),
             output_widget("fire_map"),
+            ui.input_action_link("reset_map", "Reset map view", class_="reset-filters-link"),
             ui.output_ui("map_note"),
             ui.output_ui("fire_detail"),
             legend(),
@@ -274,6 +275,19 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
     @render_widget
     def fire_map():
         return map_widget()
+
+    @reactive.effect
+    @reactive.event(input.reset_map)
+    def _reset_map_view():
+        # Clicking a fire sets selected_fire and nothing ever clears it or moves the map
+        # back - a visitor who's clicked around and zoomed in had no way back to the
+        # starting BC-wide view short of reloading the page. This clears the fire-detail
+        # panel and flies the same Map widget back to its starting centre/zoom (no rebuild,
+        # same reasoning as `_update_map_layers` below: mutate the existing widget in place).
+        selected_fire.set(None)
+        fmap = map_widget()
+        fmap.center = mapview.BC_CENTER
+        fmap.zoom = mapview.BC_ZOOM
 
     @reactive.effect
     def _update_map_layers():

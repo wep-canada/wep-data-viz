@@ -194,6 +194,28 @@ def test_clicking_a_fire_shows_its_details(new_page, server):
     assert "Status" in text and "Out of Control" in text and "Size" in text
 
 
+def test_reset_map_view_clears_the_selected_fire(new_page, server):
+    page, _ = open_page(new_page, server)
+    clear_filters(page)
+    page.wait_for_function(
+        "[...document.querySelectorAll('path.leaflet-interactive')]"
+        ".some(p => (p.getAttribute('fill') || '').toLowerCase() === '#eb6834')",
+        timeout=10000)
+    markers = page.locator("path.leaflet-interactive")
+    for i in range(markers.count()):
+        if (markers.nth(i).get_attribute("fill") or "").lower() == "#eb6834":
+            markers.nth(i).click(force=True)
+            break
+    page.wait_for_selector(".fire-detail", timeout=10000)
+
+    page.get_by_role("link", name="Reset map view").click()
+    # fire_detail() renders an empty <div> (no .fire-detail class) once selected_fire is
+    # cleared, so waiting for the class to disappear is the right signal, not a fixed sleep.
+    page.wait_for_function(
+        "!document.querySelector('.fire-detail')", timeout=10000)
+    assert page.locator(".fire-detail").count() == 0
+
+
 def test_filters_change_the_fire_list(new_page, server):
     page, _ = open_page(new_page, server)
     clear_filters(page)
