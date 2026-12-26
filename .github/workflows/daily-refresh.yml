@@ -64,7 +64,7 @@ jobs:
           username: ${{ secrets.ALERT_GMAIL_USER }}
           password: ${{ secrets.ALERT_GMAIL_APP_PASSWORD }}
           from: WEP wildfire dashboard <${{ secrets.ALERT_GMAIL_USER }}>
-          to: ruthyankson357@gmail.com
+          to: ${{ secrets.ALERT_GMAIL_USER }}   # sends to itself; a secret because this repo is public
           subject: "WEP wildfire dashboard: daily data refresh failed (${{ github.run_id }})"
           body: file://refresh-output.txt
           attachments: data/freshness.json
