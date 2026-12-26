@@ -87,3 +87,10 @@ runs green in GitHub Actions).
 - The hotspots tile no longer claims "last 24 hours" when the feed is down and the number comes from
   an older snapshot. It gives the snapshot's date instead.
 - The headline tiles lay out as 6, 3+3, 2+2+2 or 1 per row, so none is left alone on a second row.
+
+- Replaced the grey page background, borders and filter tags with a warm sand theme (and a matching
+  warm dark mode), defined in `core/theme.py` like every other colour. Text and chart colours keep
+  the same contrast checks as before.
+- The fire centre, status and cause filters now have an "All centres" / "All statuses" / "All causes"
+  option, to match "Any size". They are still multi-selects: picking specific options replaces "All",
+  picking "All" clears them, and removing the last option goes back to "All".

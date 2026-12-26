@@ -57,6 +57,16 @@ def test_centre_labels_fall_back_to_the_code(points):
     assert filters.centre_label("", {}) == "Unknown"
     choices = filters.centre_choices(points, {"1": "Zed"})
     assert choices["1"] == "Zed" and all(v for v in choices.values())
+    assert list(choices)[0] == filters.ALL                      # "All centres" leads the list
+
+
+def test_all_option_gives_way_to_specific_picks_and_back():
+    everything = (filters.ALL,)
+    assert filters.resolve_all((filters.ALL, "3")) == ("3",)          # picking one drops "All"
+    assert filters.resolve_all(("3", "5", "1")) == ("3", "5", "1")    # still a multi-select
+    assert filters.resolve_all(("3", "5", filters.ALL)) == everything
+    assert filters.resolve_all(()) == filters.resolve_all(None) == everything
+    assert filters.restriction(everything) == () and filters.restriction(("3", "5")) == ("3", "5")
 
 
 def _fire(status, centre, cause, size_ha):
@@ -452,6 +462,8 @@ def test_text_colours_are_readable(mode):
     for name in ("text", "text_2", "muted"):
         for background in ("surface", "page"):
             assert contrast_ratio(t[name], t[background]) >= 4.5, f"{mode}: {name} on {background}"
+    assert contrast_ratio(t["text"], t["chip"]) >= 4.5
+    assert contrast_ratio(t["control"], t["surface"]) >= 3.0
     for name in ("accent", "orange", "violet", "ember"):
         assert contrast_ratio(t[name], t["surface"]) >= 3.0, f"{mode}: mark colour {name}"
 

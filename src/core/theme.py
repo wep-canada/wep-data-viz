@@ -11,13 +11,15 @@ are always paired with an icon and a label, never colour alone.
 from __future__ import annotations
 
 LIGHT = {
-    "page": "#f4f3f0",
-    "surface": "#fcfcfb",
+    "page": "#fbf1e2",          # warm sand
+    "surface": "#fffdf9",
     "text": "#0b0b0b",
     "text_2": "#52514e",
     "muted": "#5f5e5a",
-    "grid": "#e6e5e1",
-    "border": "#dcdad4",
+    "grid": "#f0e5d2",
+    "border": "#e8d6b8",
+    "control": "#947d59",       # outline of select boxes: 3:1 or better, so the box is findable
+    "chip": "#fbdcc4",          # a selected filter option (`text` goes on top)
     "accent": "#2a78d6",        # categorical slot 1 / sequential step 450
     "orange": "#eb6834",        # categorical slot 2
     "violet": "#4a3aa7",        # categorical slot 7
@@ -31,13 +33,15 @@ LIGHT = {
 }
 
 DARK = {
-    "page": "#121211",
-    "surface": "#1a1a19",
+    "page": "#17120c",
+    "surface": "#211a12",
     "text": "#ffffff",
     "text_2": "#c3c2b7",
     "muted": "#a5a49a",
-    "grid": "#333331",
-    "border": "#3a3a37",
+    "grid": "#3a2f22",
+    "border": "#463929",
+    "control": "#8a7558",
+    "chip": "#5c3a22",
     "accent": "#3987e5",        # dark step of categorical slot 1 / sequential 400
     "orange": "#d95926",
     "violet": "#9085e9",

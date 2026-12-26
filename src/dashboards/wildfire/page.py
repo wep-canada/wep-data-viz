@@ -102,15 +102,16 @@ def _overview_panel():
     sidebar = ui.sidebar(
         ui.h5("Filters"),
         ui.p("Filters apply to the map, charts and fire list. The headline numbers are province-wide. "
-             "They start narrowed to a representative slice, not everything at once.",
+             "They start narrowed to a representative slice, not everything at once. "
+             "Pick as many centres, statuses and causes as you like.",
              class_="side-note"),
         ui.input_action_link("reset_filters", "Show all fires", class_="reset-filters-link"),
-        ui.input_selectize("centres", "Fire centre", choices={}, multiple=True,
-                           options={"placeholder": "All fire centres"}),
-        ui.input_selectize("statuses", "Fire status", choices=filters.status_choices(), multiple=True,
-                           options={"placeholder": "All statuses"}),
-        ui.input_selectize("causes", "Cause", choices=filters.cause_choices(), multiple=True,
-                           options={"placeholder": "All causes"}),
+        ui.input_selectize("centres", "Fire centre", choices={filters.ALL: "All centres"},
+                           selected=filters.ALL, multiple=True),
+        ui.input_selectize("statuses", "Fire status", choices=filters.status_choices(),
+                           selected=filters.ALL, multiple=True),
+        ui.input_selectize("causes", "Cause", choices=filters.cause_choices(),
+                           selected=filters.ALL, multiple=True),
         ui.input_select("min_size", "Minimum size", filters.MIN_SIZE_CHOICES, selected="0"),
         ui.input_switch("include_out", "Include fires declared out", value=False),
         ui.hr(),
@@ -237,14 +238,26 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
             # visitor's own filter choices would keep getting overwritten from under them.
             defaults = filters.default_selection(points)
             defaults_applied.set(True)
-            ui.update_selectize("centres", choices=choices, selected=defaults["centres"])
-            ui.update_selectize("statuses", selected=defaults["statuses"])
-            ui.update_selectize("causes", selected=defaults["causes"])
+            ui.update_selectize("centres", choices=choices, selected=defaults["centres"] or [filters.ALL])
+            ui.update_selectize("statuses", selected=defaults["statuses"] or [filters.ALL])
+            ui.update_selectize("causes", selected=defaults["causes"] or [filters.ALL])
             ui.update_select("min_size", selected=defaults["min_size"])
         else:
             with reactive.isolate():
                 selected = [c for c in (input.centres() or ()) if c in choices]
-            ui.update_selectize("centres", choices=choices, selected=selected)
+            ui.update_selectize("centres", choices=choices, selected=selected or [filters.ALL])
+
+    def _keep_all_exclusive(input_id: str):
+        @reactive.effect
+        @reactive.event(input[input_id], ignore_init=True)
+        def _():
+            picked = tuple(input[input_id]() or ())
+            wanted = filters.resolve_all(picked)
+            if wanted != picked:
+                ui.update_selectize(input_id, selected=list(wanted))
+
+    for _input_id in ("centres", "statuses", "causes"):
+        _keep_all_exclusive(_input_id)
 
     @reactive.effect
     @reactive.event(input.reset_filters)
@@ -252,17 +265,17 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         # The starting default narrows the view (see `default_selection` above), but "all
         # fires, no restriction" stays one click away rather than requiring each of the four
         # filters to be cleared by hand.
-        ui.update_selectize("centres", selected=[])
-        ui.update_selectize("statuses", selected=[])
-        ui.update_selectize("causes", selected=[])
+        ui.update_selectize("centres", selected=[filters.ALL])
+        ui.update_selectize("statuses", selected=[filters.ALL])
+        ui.update_selectize("causes", selected=[filters.ALL])
         ui.update_select("min_size", selected="0")
 
     @reactive.calc
     def current_filters() -> filters.FireFilters:
         return filters.FireFilters(
-            centres=tuple(input.centres() or ()),
-            statuses=tuple(input.statuses() or ()),
-            causes=tuple(input.causes() or ()),
+            centres=filters.restriction(input.centres()),
+            statuses=filters.restriction(input.statuses()),
+            causes=filters.restriction(input.causes()),
             min_size_ha=float(input.min_size() or 0),
             include_out=bool(input.include_out()),
         )

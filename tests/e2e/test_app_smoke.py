@@ -169,9 +169,43 @@ def test_filters_start_narrowed_but_show_all_fires_resets_them(new_page, server)
     assert "Showing 24 fires" not in text                      # narrower than "show everything"
 
     clear_filters(page)                                        # the "Show all fires" link
-    assert page.locator(".selectize-control .item").count() == 0
+    assert chip_labels(page) == ["All centres", "All statuses", "All causes"]
     assert page.locator("#wildfire-min_size").input_value() == "0"
     assert "Showing 24 fires" in page.locator(".map-note").inner_text()
+
+
+def chip_labels(page):
+    return [t.replace("×", "").strip() for t in page.locator(".selectize-control .item").all_inner_texts()]
+
+
+def test_filters_take_several_options_and_all_is_exclusive(new_page, server):
+    page, problems = open_page(new_page, server)
+    clear_filters(page)
+    box = page.locator(".shiny-input-container", has=page.locator("#wildfire-causes"))
+
+    def pick(label):
+        box.locator(".selectize-input").click()
+        box.locator(".selectize-dropdown .option", has_text=label).click()
+
+    def wait_for_chips(*labels):
+        page.wait_for_function(
+            """want => JSON.stringify([...document.querySelector('#wildfire-causes')
+                 .closest('.shiny-input-container').querySelectorAll('.item')]
+                 .map(e => e.dataset.value)) === JSON.stringify(want)""",
+            arg=list(labels), timeout=10000)
+
+    pick("Lightning")
+    wait_for_chips("Lightning")                 # "All causes" stepped aside
+    pick("Person")
+    wait_for_chips("Lightning", "Person")       # and several can be combined
+    pick("All causes")
+    wait_for_chips("all")
+    page.wait_for_function("document.body.innerText.includes('Showing 24 fires')", timeout=15000)
+    pick("Person")
+    wait_for_chips("Person")
+    box.locator(".item .remove").click()        # removing the last one goes back to "All"
+    wait_for_chips("all")
+    assert real_problems(problems) == []
 
 
 def test_clicking_a_fire_shows_its_details(new_page, server):
@@ -254,4 +288,4 @@ def test_dark_mode_switches_theme_and_charts(new_page, server):
     page, _ = open_page(new_page, server, scheme="dark")
     assert page.evaluate("document.documentElement.getAttribute('data-bs-theme')") == "dark"
     background = page.evaluate("getComputedStyle(document.body).backgroundColor")
-    assert background == "rgb(18, 18, 17)"               # --wd-page in dark mode
+    assert background == "rgb(23, 18, 12)"               # --wd-page in dark mode

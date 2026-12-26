@@ -8,6 +8,8 @@ import pandas as pd
 
 from core.normalize import CAUSES, FIRE_STATUS_ORDER
 
+ALL = "all"   # the "All ..." option of a multi-select: no restriction, like an empty tuple
+
 MIN_SIZE_CHOICES = {
     "0": "Any size",
     "1": "1 hectare or more",
@@ -26,6 +28,26 @@ class FireFilters:
     causes: tuple[str, ...] = ()
     min_size_ha: float = 0.0
     include_out: bool = False
+
+
+def resolve_all(selected) -> tuple[str, ...]:
+    """What a multi-select holding an "All ..." option should show, given what was just picked.
+
+    ``selected`` is in the order it was picked. "All" and specific options can't both be
+    true, so the latest pick wins: choosing "All" clears the rest, choosing anything else
+    drops "All" (and any number of specific options can be combined). Removing the last
+    option goes back to "All" rather than leaving a blank box that means the same thing.
+    """
+    selected = tuple(selected or ())
+    if not selected or selected[-1] == ALL:
+        return (ALL,)
+    return tuple(s for s in selected if s != ALL)
+
+
+def restriction(selected) -> tuple[str, ...]:
+    """The same selection as ``FireFilters`` wants it: empty for "All"."""
+    resolved = resolve_all(selected)
+    return () if resolved == (ALL,) else resolved
 
 
 def centre_label(code: str, names: dict[str, str]) -> str:
@@ -50,18 +72,18 @@ def apply_fire_filters(points: pd.DataFrame, f: FireFilters) -> pd.DataFrame:
 
 
 def centre_choices(points: pd.DataFrame, names: dict[str, str]) -> dict[str, str]:
-    """``{code: label}`` for the fire centres present in the data, sorted by label."""
+    """``{code: label}``: "All centres", then those present in the data, sorted by label."""
     codes = sorted({c for c in points["centre"].tolist() if c})
     choices = {code: centre_label(code, names) for code in codes}
-    return dict(sorted(choices.items(), key=lambda kv: kv[1]))
+    return {ALL: "All centres", **dict(sorted(choices.items(), key=lambda kv: kv[1]))}
 
 
 def status_choices() -> dict[str, str]:
-    return {s: s for s in FIRE_STATUS_ORDER}
+    return {ALL: "All statuses", **{s: s for s in FIRE_STATUS_ORDER}}
 
 
 def cause_choices() -> dict[str, str]:
-    return {c: c for c in CAUSES}
+    return {ALL: "All causes", **{c: c for c in CAUSES}}
 
 
 def default_selection(points: pd.DataFrame) -> dict:
