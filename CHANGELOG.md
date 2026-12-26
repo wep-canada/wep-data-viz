@@ -73,3 +73,17 @@ runs green in GitHub Actions).
   date, attributed plainly to the actual outside source (new `SourceSpec.provider` field, one
   per source), with a reassurance that nothing needs to be done about it. Added
   `freshness.format_date()` for the calendar-date formatting.
+
+- Reworked the headline tiles so the small print always describes the big number above it.
+  "Out of control: 0" used to be followed by "1 fires of note", and "Evacuation orders: 2" by
+  "1 alerts", which are different counts. Evacuation alerts now have their own tile, and "fires of
+  note" is gone from the row: BC defines it as a fire drawing increased interest, so it measures
+  attention, not danger, and needed a glossary to read.
+- The two evacuation tiles now say what people were told, where (the communities that issued the
+  notices, most homes first), and when the newest notice was updated. They say "told to leave", not
+  "leave now", because the BC feed keeps notices listed for months, some after the fire behind them
+  is declared out. "See on map" zooms to those areas and pins them by name, since many are too small
+  to see at any zoom that fits more than one; "Reset map view" clears the pins.
+- The hotspots tile no longer claims "last 24 hours" when the feed is down and the number comes from
+  an older snapshot. It gives the snapshot's date instead.
+- The headline tiles lay out as 6, 3+3, 2+2+2 or 1 per row, so none is left alone on a second row.

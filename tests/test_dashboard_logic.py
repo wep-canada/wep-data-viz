@@ -116,8 +116,11 @@ def test_kpis_match_the_data(points, evac):
     assert by_key["active"].value == f"{int(points['is_active'].sum()):,}"
     assert by_key["ooc"].value == str(int((points["status"] == "Out of Control").sum()))
     assert by_key["orders"].value == "2"                 # wildfire orders only
-    assert "2 alerts" in by_key["orders"].sub
-    assert "165 homes" in by_key["orders"].sub           # 120 + 45
+    assert by_key["orders"].sub == "About 165 homes told to leave"               # 120 + 45
+    assert by_key["alerts"].value == "2"
+    assert by_key["alerts"].sub == "About 320 homes told to be ready to leave"    # 300 + 20
+    assert by_key["ooc"].sub == f"of {by_key['active'].value} active fires"
+    assert not any("of note" in t.sub for t in by_key.values())
     assert by_key["hotspots"].value == "25"
     assert by_key["hectares"].value.endswith(" ha")
 
@@ -125,7 +128,7 @@ def test_kpis_match_the_data(points, evac):
 def test_kpis_with_no_data_say_so_instead_of_showing_zeros(points, evac):
     empty_points, empty_evac = points.iloc[0:0], evac.iloc[0:0]
     tiles = kpis.compute_kpis(empty_points, empty_evac, None)
-    assert [t.value for t in tiles] == [kpis.DASH] * 5
+    assert [t.value for t in tiles] == [kpis.DASH] * 6
     assert all(t.sub == "No data yet" for t in tiles)
     assert all(t.status is None for t in tiles)               # nothing to flag with no data
 
@@ -135,6 +138,7 @@ def test_kpis_flag_out_of_control_fires_and_evacuation_orders(points, evac):
     # fixture data has at least one "Out of Control" fire and 2 wildfire orders (see above)
     assert by_key["ooc"].status == "critical"
     assert by_key["orders"].status == "critical"
+    assert by_key["alerts"].status == "warning"
     # tiles with no inherent good/bad direction are never colour-flagged
     assert by_key["active"].status is None
     assert by_key["hectares"].status is None
@@ -143,10 +147,40 @@ def test_kpis_flag_out_of_control_fires_and_evacuation_orders(points, evac):
 
 def test_kpis_show_good_when_nothing_is_out_of_control_or_under_order(points):
     calm = points[points["status"] != "Out of Control"].copy()
-    no_orders = pd.DataFrame([{"is_wildfire": True, "status": "Alert", "homes": 0}])
+    no_orders = _evac(("Alert", "Town", 0))
     by_key = {k.key: k for k in kpis.compute_kpis(calm, no_orders, 25)}
     assert by_key["ooc"].status == "good"
     assert by_key["orders"].status == "good"
+    assert by_key["orders"].value == "0" and by_key["orders"].sub == "None in effect"
+    assert by_key["orders"].places == ()
+    assert by_key["alerts"].sub == "Residents told to be ready to leave"   # no homes count given
+
+
+def _evac(*rows):
+    return pd.DataFrame([
+        {"is_wildfire": True, "status": status, "agency": agency, "name": f"{agency} area",
+         "homes": homes, "modified": pd.Timestamp(f"2026-08-{day:02d}", tz="UTC")}
+        for day, (status, agency, homes) in enumerate(rows, start=1)])
+
+
+def test_evacuation_tiles_say_where_most_affected_first(points):
+    evac = _evac(("Order", "Small", 1), ("Order", "Big", 90), ("Order", "Medium", 20),
+                 ("Order", "Big", 5), ("Order", "", None))
+    orders = {k.key: k for k in kpis.compute_kpis(points, evac, 25)}["orders"]
+    assert orders.value == "5"
+    assert orders.places == ("Big", "Medium") and orders.more_places == 2   # each place once
+    assert orders.updated == "Aug 5, 2026"                                  # the newest notice
+    assert "Big, Medium + 2 more" in orders.summary()
+
+    one = {k.key: k for k in kpis.compute_kpis(points, _evac(("Order", "Small", 1)), 25)}["orders"]
+    assert one.sub == "About 1 home told to leave" and one.more_places == 0
+
+
+def test_hotspot_tile_only_claims_the_last_24_hours_when_live(points, evac):
+    def sub(as_of):
+        return kpis.compute_kpis(points, evac, 103, as_of)[-1].sub
+    assert sub(None) == "BC detections, last 24 hours"
+    assert sub(pd.Timestamp("2026-12-08T02:58:11Z")) == "24 hours to Dec 8, 2026 (latest available)"
 
 
 def test_number_formats():
@@ -351,6 +385,37 @@ def test_update_layers_swaps_the_base_tile_when_mode_changes(points):
                           layers=set(), mode="dark")
     assert "dark_all" in fmap.layers[0].url
     assert len(fmap.layers) == 1
+
+
+def _pins(fmap):
+    return [layer for layer in fmap.layers if (layer.name or "").endswith(" pin")]
+
+
+def test_see_on_map_pins_only_the_chosen_notices(points):
+    args = dict(points=points, perimeters_fc=fc("bc_fire_perimeters"), evac_fc=fc("bc_evac_orders"),
+                hotspots_fc=fc("cwfis_hotspots"), layers=set(mapview.DEFAULT_LAYERS), mode="light")
+    fmap = mapview.new_map("light")
+    mapview.update_layers(fmap, **args)
+    assert _pins(fmap) == []
+    mapview.update_layers(fmap, **args, focus="Order")
+    # one agency issued both, so the area names tell them apart; the landslide order is left out
+    assert [p.title for p in _pins(fmap)] == ["Synthetic Area A", "Synthetic Area B"]
+    mapview.update_layers(fmap, **args)
+    assert _pins(fmap) == []
+
+
+def test_view_for_fits_the_places():
+    places = mapview.evac_places(fc("bc_evac_orders"), "Order")
+    (lat, lon), zoom = mapview.view_for(places)
+    assert 50.0 < lat < 51.25 and -122.0 < lon < -120.25
+    assert mapview.BC_ZOOM < zoom < mapview.FOCUS_MAX_ZOOM
+    assert mapview.view_for(places[:1])[1] > zoom                # one place: closer in
+    assert mapview.view_for([]) == (mapview.BC_CENTER, mapview.BC_ZOOM)
+
+
+def test_place_names_from_the_feed_are_escaped():
+    pin = mapview._place_pin({"label": "<script>x</script>", "lat": 50, "lon": -120}, "Order", True)
+    assert "<script>" not in pin.icon.html and "&lt;script&gt;" in pin.icon.html
 
 
 def test_marker_radius_grows_with_size():

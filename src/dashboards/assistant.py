@@ -75,9 +75,9 @@ def build_context() -> str:
 
     try:
         d = wildfire_data.load_all()
-        kpis = kpi_calc.compute_kpis(d.points, d.evac, d.hotspot_count)
+        kpis = kpi_calc.compute_kpis(d.points, d.evac, d.hotspot_count, d.hotspots_as_of)
         sections.append(_bullets("Province-wide wildfire headline numbers right now",
-                                  [f"{k.label}: {k.value} ({k.sub})" for k in kpis]))
+                                  [k.summary() for k in kpis]))
         statuses = wildfire_data.layer_statuses(d)
         sections.append(_bullets("Freshness of each live data feed",
                                   [f"{s['label']}: {s['text']}" for s in statuses]))

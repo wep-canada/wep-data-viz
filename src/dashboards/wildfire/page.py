@@ -19,9 +19,29 @@ NOTICE = (
 )
 
 
+# Which evacuation notices a tile's "See on map" link pins, and the link's input id.
+EVAC_FOCUS = {"orders": ("Order", "see_orders"), "alerts": ("Alert", "see_alerts")}
+
+
+def kpi_places(kpi: kpi_calc.Kpi) -> list:
+    """The "where, and how recent" lines of an evacuation tile."""
+    if not kpi.places:
+        return []
+    where = [" · ".join(kpi.places)]
+    if kpi.more_places:
+        where += [" ", ui.a(f"+ {kpi.more_places} more", href=f"#{module.resolve_id('evac_table_card')}")]
+    status, link_id = EVAC_FOCUS[kpi.key]
+    map_card = module.resolve_id("fire_map_card")
+    link = ui.input_action_link(link_id, "See on map",
+                                onclick=f"document.getElementById('{map_card}').scrollIntoView()",
+                                aria_label=f"See evacuation {status.lower()}s on the map")
+    updated = [f"Last updated {kpi.updated} · "] if kpi.updated else []
+    return [ui.div(*where, class_="kpi-places"), ui.div(*updated, link, class_="kpi-sub")]
+
+
 def kpi_tile(kpi: kpi_calc.Kpi):
-    # Colour is reserved for the two tiles with a real good/bad direction (is anything
-    # out of control, is anyone under an evacuation order) and never carried by the
+    # Colour is reserved for the tiles with a real good/bad direction (is anything out of
+    # control, is anyone under an evacuation order or alert) and never carried by the
     # number itself - the icon badge carries it, same pattern as the freshness pills,
     # so the plain count stays in the ordinary text colour either way.
     if kpi.status:
@@ -37,6 +57,7 @@ def kpi_tile(kpi: kpi_calc.Kpi):
         ui.div(kpi.label, class_="kpi-label"),
         value,
         ui.div(kpi.sub, class_="kpi-sub"),
+        *kpi_places(kpi),
         class_="kpi",
     )
 
@@ -114,6 +135,7 @@ def _overview_panel():
             ui.output_ui("fire_detail"),
             legend(),
             full_screen=True,
+            id="fire_map_card",
         ),
         ui.layout_columns(
             ui.card(ui.card_header("Fires by cause"), output_widget("cause_chart")),
@@ -128,7 +150,7 @@ def _overview_panel():
         ui.card(ui.card_header("Fire list (table view)"), ui.output_data_frame("fire_table"),
                 full_screen=True),
         ui.card(ui.card_header("Wildfire evacuation orders and alerts in effect (table view)"),
-                ui.output_data_frame("evac_table"), full_screen=True),
+                ui.output_data_frame("evac_table"), full_screen=True, id="evac_table_card"),
     )
 
 
@@ -194,6 +216,7 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         return data.load_all()
 
     selected_fire = reactive.Value(None)   # fire number of the fire clicked on the map
+    evac_focus = reactive.Value(None)      # "Order"/"Alert" after a tile's "See on map", else None
     defaults_applied = reactive.Value(False)   # the one-time starting filter, not re-applied later
 
     @reactive.calc
@@ -256,12 +279,15 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
     @render.ui
     def kpis():
         d = live()
-        return ui.div(*[kpi_tile(k) for k in kpi_calc.compute_kpis(d.points, d.evac, d.hotspot_count)],
-                      class_="kpi-row")
+        tiles = kpi_calc.compute_kpis(d.points, d.evac, d.hotspot_count, d.hotspots_as_of)
+        return ui.div(ui.div(*[kpi_tile(k) for k in tiles], class_="kpi-row kpi-row-headline"),
+                      class_="kpi-wrap")
 
     @render.ui
     def map_note():
-        return ui.p(f"Showing {len(filtered()):,} fires. Click a fire for details.", class_="map-note")
+        n = len(filtered())
+        return ui.p(f"Showing {n:,} {'fire' if n == 1 else 'fires'}. Click a fire for details.",
+                    class_="map-note")
 
     @render.ui
     def fire_detail():
@@ -302,9 +328,29 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         # panel and flies the same Map widget back to its starting centre/zoom (no rebuild,
         # same reasoning as `_update_map_layers` below: mutate the existing widget in place).
         selected_fire.set(None)
+        evac_focus.set(None)
         fmap = map_widget()
         fmap.center = mapview.BC_CENTER
         fmap.zoom = mapview.BC_ZOOM
+
+    def _focus_evacuations(status: str):
+        evac_focus.set(status)
+        layers = list(input.layers() or ())
+        if "evacuations" not in layers:           # the visitor asked to see them, so show them
+            ui.update_checkbox_group("layers", selected=[*layers, "evacuations"])
+        fmap = map_widget()
+        fmap.center, fmap.zoom = mapview.view_for(
+            mapview.evac_places(live().fc("bc_evac_orders"), status))
+
+    @reactive.effect
+    @reactive.event(input.see_orders)
+    def _see_orders():
+        _focus_evacuations("Order")
+
+    @reactive.effect
+    @reactive.event(input.see_alerts)
+    def _see_alerts():
+        _focus_evacuations("Alert")
 
     @reactive.effect
     def _update_map_layers():
@@ -318,6 +364,7 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
             layers=set(input.layers() or ()),
             mode=mode(),
             on_select=selected_fire.set,
+            focus=evac_focus(),
         )
 
     @render_widget

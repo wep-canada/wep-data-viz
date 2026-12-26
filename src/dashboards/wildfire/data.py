@@ -47,6 +47,12 @@ class WildfireData:
         result = self.layers.get(key)
         return result.fc if result else EMPTY_FC
 
+    @property
+    def hotspots_as_of(self) -> datetime | None:
+        """When the hotspots were saved, if they are a snapshot; None when they are live."""
+        layer = self.layers.get("cwfis_hotspots")
+        return layer.fetched_at if layer and layer.origin == "snapshot" else None
+
 
 _cache: dict[str, tuple[float, LayerResult]] = {}
 _key_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)

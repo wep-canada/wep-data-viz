@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 import pandas as pd
+
+from core.freshness import format_date
 
 DASH = "—"
 
@@ -13,8 +16,11 @@ DASH = "—"
 # to (are there fires out of control right now, is anyone under an evacuation order).
 # Always paired with the icon below *and* the tile's own label/value text, never colour
 # alone - a screen reader gets the same answer from "Out of control: 0" as a sighted
-# visitor gets from the green check.
-KPI_STATUS_ICON = {"good": "✓", "critical": "!"}
+# visitor gets from the green check. "warning" is for evacuation alerts only, matching
+# the amber they already have on the map (orders are "critical" in both places).
+KPI_STATUS_ICON = {"good": "✓", "warning": "!", "critical": "!"}
+
+PLACES_SHOWN = 2   # how many communities an evacuation tile names before "+ N more"
 
 
 @dataclass(frozen=True)
@@ -23,7 +29,20 @@ class Kpi:
     label: str
     value: str
     sub: str
-    status: str | None = None  # "good" / "critical", or None for a plain magnitude
+    status: str | None = None  # "good" / "warning" / "critical", or None for a plain magnitude
+    places: tuple[str, ...] = ()   # evacuation tiles only: who issued the notices
+    more_places: int = 0           # communities beyond the ones named in ``places``
+    updated: str = ""              # evacuation tiles only: date of the newest notice
+
+    def summary(self) -> str:
+        """The whole tile as one line of text (used by the AI assistant's context)."""
+        parts = [self.sub]
+        if self.places:
+            where = ", ".join(self.places)
+            parts.append(f"{where} + {self.more_places} more" if self.more_places else where)
+        if self.updated:
+            parts.append(f"last updated {self.updated}")
+        return f"{self.label}: {self.value} ({'; '.join(parts)})"
 
 
 def fmt_int(value) -> str:
@@ -41,39 +60,67 @@ def fmt_hectares(value) -> str:
     return f"{value:,.0f} ha"
 
 
-def compute_kpis(points: pd.DataFrame, evac: pd.DataFrame, hotspot_count: int | None) -> list[Kpi]:
+def _evac_kpi(key: str, label: str, rows: pd.DataFrame, status_if_any: str, action: str) -> Kpi:
+    """One evacuation tile: how many notices, what people were told, where, and how old."""
+    if rows.empty:
+        return Kpi(key, label, "0", "None in effect", status="good")
+    homes = float(rows["homes"].fillna(0).sum())
+    who = f"About {fmt_int(homes)} {'home' if round(homes) == 1 else 'homes'}" if homes >= 1 else "Residents"
+    # Most homes first, so the communities most affected are the ones named on the tile.
+    by_place = (rows.assign(place=rows["agency"].where(rows["agency"].fillna("") != "", rows["name"]),
+                            homes=rows["homes"].fillna(0))
+                .groupby("place", sort=False)["homes"].sum()
+                .sort_values(ascending=False, kind="stable"))
+    places = [p for p in by_place.index if p]
+    newest = rows["modified"].max()
+    return Kpi(key, label, fmt_int(len(rows)), f"{who} {action}", status=status_if_any,
+               places=tuple(places[:PLACES_SHOWN]), more_places=max(len(places) - PLACES_SHOWN, 0),
+               updated="" if pd.isna(newest) else format_date(newest))
+
+
+def compute_kpis(points: pd.DataFrame, evac: pd.DataFrame, hotspot_count: int | None,
+                 hotspots_as_of: datetime | None = None) -> list[Kpi]:
+    """``hotspots_as_of``: when the hotspot data was saved, if it is a snapshot rather than
+    live. Without it the tile would claim "last 24 hours" for data that can be weeks old."""
     have_points = len(points) > 0
     active = int(points["is_active"].sum()) if have_points else None
     ooc = int((points["status"] == "Out of Control").sum()) if have_points else None
-    of_note = int(points["of_note"].sum()) if have_points else 0
     hectares = float(points["size_ha"].fillna(0).sum()) if have_points else None
-
-    wild = evac[evac["is_wildfire"]] if len(evac) else evac
-    orders = wild[wild["status"] == "Order"] if len(wild) else wild
-    alerts = wild[wild["status"] == "Alert"] if len(wild) else wild
-    homes = float(orders["homes"].fillna(0).sum()) if len(orders) else 0.0
-
-    orders_sub = f"{len(alerts):,} alerts"
-    if homes > 0:
-        orders_sub += f" · about {fmt_int(homes)} homes under order"
 
     # No data yet -> no status (there is nothing to flag good or bad about a dash).
     ooc_status = None if ooc is None else ("critical" if ooc > 0 else "good")
-    orders_status = None if not len(evac) else ("critical" if len(orders) > 0 else "good")
+
+    orders_label, alerts_label = "Evacuation orders (wildfire)", "Evacuation alerts (wildfire)"
+    if len(evac):
+        wild = evac[evac["is_wildfire"]]
+        # "Told to leave", never "leave now": the feed keeps notices listed for months, some
+        # after their fire is declared out, so the tile gives the date instead of urgency.
+        orders = _evac_kpi("orders", orders_label, wild[wild["status"] == "Order"],
+                           "critical", "told to leave")
+        alerts = _evac_kpi("alerts", alerts_label, wild[wild["status"] == "Alert"],
+                           "warning", "told to be ready to leave")
+    else:
+        orders = Kpi("orders", orders_label, DASH, "No data yet")
+        alerts = Kpi("alerts", alerts_label, DASH, "No data yet")
+
+    if hotspot_count is None:
+        hotspots_sub = "No data yet"
+    elif hotspots_as_of is not None:
+        hotspots_sub = f"24 hours to {format_date(hotspots_as_of)} (latest available)"
+    else:
+        hotspots_sub = "BC detections, last 24 hours"
 
     return [
         Kpi("active", "Active fires", fmt_int(active),
             f"of {len(points):,} this season" if have_points else "No data yet"),
         Kpi("ooc", "Out of control", fmt_int(ooc),
-            f"{of_note:,} fires of note" if have_points else "No data yet",
+            f"of {active:,} active {'fire' if active == 1 else 'fires'}" if have_points else "No data yet",
             status=ooc_status),
         Kpi("hectares", "Area burned this season", fmt_hectares(hectares),
             "current size, all fires" if have_points else "No data yet"),
-        Kpi("orders", "Wildfire evacuation orders", fmt_int(len(orders)) if len(evac) else DASH,
-            orders_sub if len(evac) else "No data yet",
-            status=orders_status),
-        Kpi("hotspots", "Satellite hotspots (24 h)", fmt_int(hotspot_count),
-            "BC detections, last 24 hours" if hotspot_count is not None else "No data yet"),
+        orders,
+        alerts,
+        Kpi("hotspots", "Satellite hotspots", fmt_int(hotspot_count), hotspots_sub),
     ]
 
 

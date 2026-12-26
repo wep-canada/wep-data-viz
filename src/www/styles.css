@@ -98,6 +98,7 @@ body {
 .st-missing { background: var(--wd-critical); color: #ffffff; }
 /* Same reserved status colours as the freshness pills above, reused for KPI tiles below. */
 .st-good { background: var(--wd-good); color: #ffffff; }
+.st-warning { background: var(--wd-warning); }
 .st-critical { background: var(--wd-critical); color: #ffffff; }
 
 /* KPI tiles */
@@ -114,6 +115,27 @@ body {
              white-space: nowrap; }
 .kpi-value-flagged { display: flex; align-items: center; gap: 0.4rem; }
 .kpi-sub { color: var(--wd-muted); font-size: 0.8rem; }
+.kpi-places { color: var(--wd-text); font-size: 0.85rem; font-weight: 600; margin: 0.25rem 0 0.1rem; }
+.kpi-sub a, .kpi-places a { color: var(--wd-accent); font-weight: 600; white-space: nowrap; }
+
+/* Six headline tiles: one row, 3+3, 2+2+2 or a single column, never a lone tile left over on
+   a second row. Sized by the space they actually have (the sidebar can be open or closed). */
+.kpi-wrap { container-type: inline-size; }
+.kpi-row-headline { grid-template-columns: 1fr; }
+@container (min-width: 440px) { .kpi-row-headline { grid-template-columns: repeat(2, 1fr); } }
+@container (min-width: 700px) { .kpi-row-headline { grid-template-columns: repeat(3, 1fr); } }
+@container (min-width: 1300px) { .kpi-row-headline { grid-template-columns: repeat(6, 1fr); } }
+
+/* Pins dropped by "See on map". Orders are solid and alerts dashed, as in the legend. */
+.leaflet-div-icon:has(.evac-pin) { background: none; border: 0; }
+.evac-pin { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--wd-critical);
+            background: color-mix(in srgb, var(--wd-critical) 25%, transparent); }
+.evac-pin-alert { border-color: var(--wd-warning); border-style: dashed;
+                  background: color-mix(in srgb, var(--wd-warning) 25%, transparent); }
+.evac-pin-label { position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
+                  white-space: nowrap; padding: 0.1rem 0.45rem; border-radius: 4px;
+                  background: var(--wd-surface); border: 1px solid var(--wd-border);
+                  color: var(--wd-text); font-size: 0.8rem; font-weight: 600; }
 
 /* Until map tiles load (or if they are blocked) show a neutral surface, not Leaflet's default grey */
 .leaflet-container { background: var(--wd-page) !important; }

@@ -146,7 +146,7 @@ def test_overview_renders_headline_numbers_and_charts(new_page, server):
     page, problems = open_page(new_page, server)
     assert page.title() == "WEP Canada wildfire resilience dashboard"
     values = page.locator(".kpi-value").all_inner_texts()
-    assert len(values) == 5 and all(v.strip() and v != "—" for v in values)
+    assert len(values) == 6 and all(v.strip() and v != "—" for v in values)
     assert page.locator(".leaflet-container").count() == 1
     assert page.locator(".pill").count() == 4
     assert page.locator(".js-plotly-plot").count() >= 3
@@ -214,6 +214,17 @@ def test_reset_map_view_clears_the_selected_fire(new_page, server):
     page.wait_for_function(
         "!document.querySelector('.fire-detail')", timeout=10000)
     assert page.locator(".fire-detail").count() == 0
+
+
+def test_see_on_map_pins_the_evacuation_orders_until_reset(new_page, server):
+    page, problems = open_page(new_page, server)
+    assert page.locator(".evac-pin").count() == 0
+    page.get_by_role("link", name="See evacuation orders on the map").click()
+    page.wait_for_selector(".evac-pin-order", timeout=10000)
+    assert page.locator(".evac-pin-label").all_inner_texts() == ["Synthetic Area A", "Synthetic Area B"]
+    page.get_by_role("link", name="Reset map view").click()
+    page.wait_for_function("!document.querySelector('.evac-pin')", timeout=10000)
+    assert real_problems(problems) == []
 
 
 def test_filters_change_the_fire_list(new_page, server):

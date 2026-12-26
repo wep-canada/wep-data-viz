@@ -23,10 +23,12 @@ convenience for tests and other one-shot callers; it just calls the two in seque
 
 from __future__ import annotations
 
+import math
+from html import escape
 from typing import Callable
 
 import pandas as pd
-from ipyleaflet import GeoJSON, Map, TileLayer
+from ipyleaflet import DivIcon, GeoJSON, Map, Marker, TileLayer
 from ipywidgets import Layout
 
 from core import config
@@ -36,6 +38,8 @@ from core.theme import tokens
 
 BC_CENTER = (54.5, -125.5)
 BC_ZOOM = 5
+FOCUS_MAX_ZOOM = 11        # "See on map" for a single small area: close, but with a town or two in view
+MAX_LABELLED_PINS = 6      # more pins than this and their name labels would overlap
 
 # (minimum hectares, marker radius in px): marker size grows with fire size.
 RADIUS_BUCKETS = [(0.0, 3), (1.0, 5), (100.0, 8), (1000.0, 11), (10000.0, 14)]
@@ -151,6 +155,74 @@ def evac_style(feature: dict, mode: str) -> dict:
     return style
 
 
+def _positions(coords):
+    """Every (lon, lat) in a GeoJSON coordinates array, however deeply nested."""
+    if coords and isinstance(coords[0], (int, float)):
+        yield float(coords[0]), float(coords[1])
+    else:
+        for part in coords or ():
+            yield from _positions(part)
+
+
+def evac_places(fc: dict, status: str) -> list[dict]:
+    """Where each wildfire notice with this status ("Order" or "Alert") is: a label and a point.
+
+    Labelled by the community that issued it, as on the headline tiles, or by the notice's
+    own area name when one community has issued several.
+    """
+    found = []
+    for feature in wildfire_evac_features(fc)["features"]:
+        props = feature.get("properties") or {}
+        if normalize_evac_status(props.get("ORDER_ALERT_STATUS")) != status:
+            continue
+        positions = list(_positions((feature.get("geometry") or {}).get("coordinates")))
+        if not positions:
+            continue
+        lons, lats = [p[0] for p in positions], [p[1] for p in positions]
+        found.append({"agency": str(props.get("ISSUING_AGENCY") or "").strip(),
+                      "name": str(props.get("ORDER_ALERT_NAME") or "").strip(),
+                      "bounds": (min(lats), min(lons), max(lats), max(lons))})
+    agencies = [p["agency"] for p in found]
+    return [{"label": p["agency"] if p["agency"] and agencies.count(p["agency"]) == 1
+             else p["name"] or p["agency"],
+             "lat": (p["bounds"][0] + p["bounds"][2]) / 2,
+             "lon": (p["bounds"][1] + p["bounds"][3]) / 2,
+             "bounds": p["bounds"]} for p in found]
+
+
+def view_for(places: list[dict]) -> tuple[tuple[float, float], int]:
+    """Map centre and zoom that fit every place, or the whole-BC view if there are none.
+
+    Worked out here rather than with ipyleaflet's ``fit_bounds``, which steps the zoom one
+    browser round trip at a time. The browser's real map width isn't known on the server,
+    so this fits a phone-sized area and a wider screen simply sees a bit more around it.
+    """
+    if not places:
+        return BC_CENTER, BC_ZOOM
+
+    def mercator(lat: float) -> float:
+        return math.degrees(math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
+
+    south, west = min(p["bounds"][0] for p in places), min(p["bounds"][1] for p in places)
+    north, east = max(p["bounds"][2] for p in places), max(p["bounds"][3] for p in places)
+    centre = ((south + north) / 2, (west + east) / 2)
+    width, height = 340, 400                      # px of map to fit into (the map is 560 tall)
+    zooms = [math.log2(px * 360 / (256 * span))
+             for px, span in ((width, east - west), (height, mercator(north) - mercator(south)))
+             if span > 0]
+    return centre, max(BC_ZOOM - 1, min([FOCUS_MAX_ZOOM, *(math.floor(z) for z in zooms)]))
+
+
+def _place_pin(place: dict, status: str, labelled: bool) -> Marker:
+    # Feed text goes into raw HTML here, so it has to be escaped.
+    label = f'<span class="evac-pin-label">{escape(place["label"])}</span>' if labelled else ""
+    icon = DivIcon(html=f'<span class="evac-pin evac-pin-{status.lower()}"></span>{label}',
+                   icon_size=[22, 22], icon_anchor=[11, 11])
+    return Marker(location=(place["lat"], place["lon"]), icon=icon, draggable=False,
+                  title=place["label"], alt=f"Evacuation {status.lower()}: {place['label']}",
+                  name=f"Evacuation {status.lower()} pin")
+
+
 def new_map(mode: str) -> Map:
     """Create the map's underlying ``ipyleaflet.Map``, with only its base tile layer.
 
@@ -164,7 +236,8 @@ def new_map(mode: str) -> Map:
 
 def _build_overlays(*, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict, hotspots_fc: dict,
                     layers: set[str], mode: str,
-                    on_select: Callable[[str], None] | None = None) -> list:
+                    on_select: Callable[[str], None] | None = None,
+                    focus: str | None = None) -> list:
     """The overlay layers (everything but the base tiles), bottom to top."""
     t = tokens(mode)
     overlays: list = []
@@ -221,14 +294,22 @@ def _build_overlays(*, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict,
                             _cb(str(number))
                     layer.on_click(handler)
                 overlays.append(layer)
+
+    if focus:
+        # Many evacuation areas are a few hundred metres across - a pixel or two at any zoom
+        # that fits more than one of them - so "See on map" pins them at a fixed size.
+        places = evac_places(evac_fc, focus)
+        overlays += [_place_pin(p, focus, len(places) <= MAX_LABELLED_PINS) for p in places]
     return overlays
 
 
 def update_layers(fmap: Map, *, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict,
                   hotspots_fc: dict, layers: set[str], mode: str,
-                  on_select: Callable[[str], None] | None = None) -> None:
+                  on_select: Callable[[str], None] | None = None,
+                  focus: str | None = None) -> None:
     """Replace ``fmap``'s overlay layers in place. ``on_select(fire_number)`` is called
-    when a fire marker is clicked.
+    when a fire marker is clicked. ``focus`` ("Order" or "Alert") pins and names those
+    evacuation areas.
 
     The base tile layer is left alone unless ``mode`` (light/dark) changed, in which case
     its URL is swapped rather than replacing the layer. Reassigning ``fmap.layers`` once,
@@ -242,7 +323,7 @@ def update_layers(fmap: Map, *, points: pd.DataFrame, perimeters_fc: dict, evac_
 
     overlays = _build_overlays(points=points, perimeters_fc=perimeters_fc, evac_fc=evac_fc,
                                hotspots_fc=hotspots_fc, layers=layers, mode=mode,
-                               on_select=on_select)
+                               on_select=on_select, focus=focus)
     fmap.layers = ((base,) if base is not None else ()) + tuple(overlays)
 
 
