@@ -51,6 +51,15 @@ def test_filtering_to_nothing_is_fine(points):
     assert shown.empty and list(shown.columns) == list(points.columns)
 
 
+def test_showing_text_gives_the_total_when_filters_hide_fires():
+    text = filters.showing_text
+    assert text(1, 4) == "Showing 1 of 4 active fires, based on your filters."
+    assert text(4, 4) == "Showing all 4 active fires."
+    assert text(1, 1) == "Showing 1 active fire."
+    assert text(0, 0) == "No active fires to show."
+    assert text(9, 1482, True) == "Showing 9 of 1,482 fires this season, based on your filters."
+
+
 def test_centre_labels_fall_back_to_the_code(points):
     assert filters.centre_label("3", {}) == "Fire centre 3"
     assert filters.centre_label("3", {"3": "Kamloops"}) == "Kamloops"

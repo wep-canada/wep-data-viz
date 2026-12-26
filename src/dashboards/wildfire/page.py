@@ -259,9 +259,7 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
     for _input_id in ("centres", "statuses", "causes"):
         _keep_all_exclusive(_input_id)
 
-    @reactive.effect
-    @reactive.event(input.reset_filters)
-    def _reset_filters():
+    def _show_all_fires():
         # The starting default narrows the view (see `default_selection` above), but "all
         # fires, no restriction" stays one click away rather than requiring each of the four
         # filters to be cleared by hand.
@@ -269,6 +267,16 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         ui.update_selectize("statuses", selected=[filters.ALL])
         ui.update_selectize("causes", selected=[filters.ALL])
         ui.update_select("min_size", selected="0")
+
+    @reactive.effect
+    @reactive.event(input.reset_filters)            # the link in the sidebar
+    def _reset_filters():
+        _show_all_fires()
+
+    @reactive.effect
+    @reactive.event(input.show_all)                 # the same link, in the line under the map
+    def _reset_filters_from_map():
+        _show_all_fires()
 
     @reactive.calc
     def current_filters() -> filters.FireFilters:
@@ -298,9 +306,15 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
 
     @render.ui
     def map_note():
-        n = len(filtered())
-        return ui.p(f"Showing {n:,} {'fire' if n == 1 else 'fires'}. Click a fire for details.",
-                    class_="map-note")
+        shown = len(filtered())
+        include_out = bool(input.include_out())
+        total = len(filters.apply_fire_filters(live().points, filters.FireFilters(include_out=include_out)))
+        parts = [filters.showing_text(shown, total, include_out)]
+        if shown < total:
+            parts += [" ", ui.input_action_link("show_all", "Show all fires")]
+        if shown:
+            parts.append(" · Click a fire for details." if shown < total else " Click a fire for details.")
+        return ui.p(*parts, class_="map-note")
 
     @render.ui
     def fire_detail():

@@ -57,6 +57,7 @@ body {
 }
 .side-note, .map-note, .lg-note { color: var(--wd-muted); font-size: 0.85rem; }
 .map-note { margin: 0.5rem 0 0.2rem; }
+.map-note a { color: var(--wd-accent); font-weight: 600; white-space: nowrap; }
 .reset-filters-link { display: inline-block; font-size: 0.85rem; font-weight: 600; margin: -0.3rem 0 0.9rem; }
 
 /* Select boxes: outlined and tinted from the theme instead of Bootstrap's greys. The

@@ -138,8 +138,8 @@ def clear_filters(page):
     and the click silently goes nowhere. Waiting here for the fully-cleared count (all 24
     active fires) makes the wait this function's problem, not every caller's.
     """
-    page.get_by_role("link", name="Show all fires").click()
-    page.wait_for_function("document.body.innerText.includes('Showing 24 fires')", timeout=15000)
+    page.locator("#wildfire-reset_filters").click()
+    page.wait_for_function("document.body.innerText.includes('Showing all 24 active fires')", timeout=15000)
 
 
 def test_overview_renders_headline_numbers_and_charts(new_page, server):
@@ -163,15 +163,26 @@ def test_filters_start_narrowed_but_show_all_fires_resets_them(new_page, server)
     # ".map-note" ("Showing N fires...") is the reliable signal here instead.
     page.wait_for_function(
         "document.querySelector('.map-note') && "
-        "!document.querySelector('.map-note').innerText.includes('Showing 24 fires')",
+        "!document.querySelector('.map-note').innerText.includes('Showing all 24 active fires')",
         timeout=15000)
     text = page.locator(".map-note").inner_text()
-    assert "Showing 24 fires" not in text                      # narrower than "show everything"
+    assert "Showing all 24 active fires" not in text                      # narrower than "show everything"
 
     clear_filters(page)                                        # the "Show all fires" link
     assert chip_labels(page) == ["All centres", "All statuses", "All causes"]
     assert page.locator("#wildfire-min_size").input_value() == "0"
-    assert "Showing 24 fires" in page.locator(".map-note").inner_text()
+    assert "Showing all 24 active fires" in page.locator(".map-note").inner_text()
+
+
+def test_line_under_the_map_says_how_many_fires_are_hidden(new_page, server):
+    page, problems = open_page(new_page, server)
+    page.wait_for_function(
+        "/Showing \\d+ of 24 active fires, based on your filters/"
+        ".test(document.querySelector('.map-note')?.innerText)", timeout=15000)
+    page.locator(".map-note").get_by_role("link", name="Show all fires").click()
+    page.wait_for_function("document.body.innerText.includes('Showing all 24 active fires')", timeout=15000)
+    assert page.locator(".map-note a").count() == 0          # nothing left to show
+    assert real_problems(problems) == []
 
 
 def chip_labels(page):
@@ -200,7 +211,7 @@ def test_filters_take_several_options_and_all_is_exclusive(new_page, server):
     wait_for_chips("Lightning", "Person")       # and several can be combined
     pick("All causes")
     wait_for_chips("all")
-    page.wait_for_function("document.body.innerText.includes('Showing 24 fires')", timeout=15000)
+    page.wait_for_function("document.body.innerText.includes('Showing all 24 active fires')", timeout=15000)
     pick("Person")
     wait_for_chips("Person")
     box.locator(".item .remove").click()        # removing the last one goes back to "All"

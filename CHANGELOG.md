@@ -94,3 +94,7 @@ runs green in GitHub Actions).
 - The fire centre, status and cause filters now have an "All centres" / "All statuses" / "All causes"
   option, to match "Any size". They are still multi-selects: picking specific options replaces "All",
   picking "All" clears them, and removing the last option goes back to "All".
+
+- The line under the map now says how many fires the filters are hiding ("Showing 1 of 4 active
+  fires, based on your filters") with its own "Show all fires" link. The page opens filtered on
+  purpose, but the headline tile counts the whole province, so the two could look contradictory.

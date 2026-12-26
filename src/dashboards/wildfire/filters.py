@@ -71,6 +71,21 @@ def apply_fire_filters(points: pd.DataFrame, f: FireFilters) -> pd.DataFrame:
     return points[mask].reset_index(drop=True)
 
 
+def showing_text(shown: int, total: int, include_out: bool = False) -> str:
+    """How many fires the map shows, out of how many it could.
+
+    The page opens filtered, so without the total a visitor who reads "4 active fires" on
+    the headline tile and counts one on the map would think fires were missing.
+    """
+    kind = "fire" if total == 1 else "fires"
+    kind = f"{kind} this season" if include_out else f"active {kind}"
+    if total == 0:
+        return f"No {kind} to show."
+    if shown < total:
+        return f"Showing {shown:,} of {total:,} {kind}, based on your filters."
+    return f"Showing {'' if total == 1 else 'all '}{total:,} {kind}."
+
+
 def centre_choices(points: pd.DataFrame, names: dict[str, str]) -> dict[str, str]:
     """``{code: label}``: "All centres", then those present in the data, sorted by label."""
     codes = sorted({c for c in points["centre"].tolist() if c})
