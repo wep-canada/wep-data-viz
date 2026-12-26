@@ -110,3 +110,6 @@ runs green in GitHub Actions).
 
 - The hotspots feed also tries the layer's new name, `public:hotspots_24h`, if the server no longer knows
   the old one, because NRCan is renaming it as part of a move to a new system. See `docs/sources.md`.
+
+- Table column headings use a sand tint (`table_head` in `core/theme.py`) instead of the data grid's
+  default grey, which was blue-grey in dark mode, and every card has a lighter tinted title strip.

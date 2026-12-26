@@ -20,6 +20,7 @@ LIGHT = {
     "border": "#e8d6b8",
     "control": "#947d59",       # outline of select boxes: 3:1 or better, so the box is findable
     "chip": "#fbdcc4",          # a selected filter option (`text` goes on top)
+    "table_head": "#f3dfbd",    # column headings of a table (`text` goes on top)
     "accent": "#2a78d6",        # categorical slot 1 / sequential step 450
     "orange": "#eb6834",        # categorical slot 2
     "violet": "#4a3aa7",        # categorical slot 7
@@ -42,6 +43,7 @@ DARK = {
     "border": "#463929",
     "control": "#8a7558",
     "chip": "#5c3a22",
+    "table_head": "#43331f",
     "accent": "#3987e5",        # dark step of categorical slot 1 / sequential 400
     "orange": "#d95926",
     "violet": "#9085e9",

@@ -19,6 +19,7 @@ body {
   border-color: var(--wd-border);
 }
 .card-header { font-weight: 600; color: var(--wd-text); border-bottom: 1px solid var(--wd-border); }
+.card > .card-header { background: var(--wd-page); }     /* a light title strip on every card */
 .bslib-sidebar-layout { --_sidebar-bg: var(--wd-surface); }
 
 .nav-underline .nav-link { color: var(--wd-text-2); }
@@ -190,6 +191,11 @@ body {
 .sources-table th:nth-child(1) { width: 26%; }
 .sources-table th:nth-child(2) { width: 42%; }
 .sources-table td .pill-icon { vertical-align: -0.15rem; }
+/* Column headings and grid lines, in place of the data grid's own greys */
+.shiny-data-grid > table > thead > tr > th, .sources-table > thead > tr > th {
+  background-color: var(--wd-table-head) !important; color: var(--wd-text) !important;
+}
+.shiny-data-grid th, .shiny-data-grid td { border-color: var(--wd-border) !important; }
 .sources-table th { color: var(--wd-text-2); font-weight: 600; }
 
 /* Keyboard focus that is always visible */

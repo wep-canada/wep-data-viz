@@ -494,7 +494,8 @@ def test_text_colours_are_readable(mode):
     for name in ("text", "text_2", "muted"):
         for background in ("surface", "page"):
             assert contrast_ratio(t[name], t[background]) >= 4.5, f"{mode}: {name} on {background}"
-    assert contrast_ratio(t["text"], t["chip"]) >= 4.5
+    for background in ("chip", "table_head"):
+        assert contrast_ratio(t["text"], t[background]) >= 4.5
     assert contrast_ratio(t["control"], t["surface"]) >= 3.0
     for name in ("accent", "orange", "violet", "ember"):
         assert contrast_ratio(t[name], t["surface"]) >= 3.0, f"{mode}: mark colour {name}"
