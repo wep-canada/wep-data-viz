@@ -11,7 +11,15 @@ from . import config
 
 
 class FetchError(RuntimeError):
-    """A source could not be fetched or returned something we cannot use."""
+    """A source could not be fetched or returned something we cannot use.
+
+    ``server_down``: there was no usable answer from the server at all (a timeout, no
+    connection, or a gateway error), so asking it for something else is pointless.
+    """
+
+    def __init__(self, message: str, *, server_down: bool = False):
+        super().__init__(message)
+        self.server_down = server_down
 
 
 def _get(url: str, *, params: dict | None, timeout: float | None, retries: int,
@@ -32,7 +40,9 @@ def _get(url: str, *, params: dict | None, timeout: float | None, retries: int,
             last = exc
             if attempt < retries:
                 time.sleep(backoff**attempt)
-    raise FetchError(f"GET {url} failed: {last}") from last
+    response = getattr(last, "response", None)
+    raise FetchError(f"GET {url} failed: {last}",
+                     server_down=response is None or response.status_code in (502, 503, 504)) from last
 
 
 def get_json(url: str, params: dict | None = None, *, timeout: float | None = None,

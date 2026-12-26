@@ -14,7 +14,7 @@ still only come from the provider's public documentation and sample responses.
 | `bc_fire_points` | BC Wildfire Service, current fire locations (`WHSE_LAND_AND_NATURAL_RESOURCE.PROT_CURRENT_FIRE_PNTS_SP`) | WFS 2.0 at `openmaps.gov.bc.ca/geo/pub/wfs`, GeoJSON. Provider says it refreshes about every 15 minutes. | `FIRE_NUMBER`, `INCIDENT_NAME`, `FIRE_STATUS`, `FIRE_CAUSE`, `CURRENT_SIZE`, `IGNITION_DATE` (date-only with a trailing Z), `GEOGRAPHIC_DESCRIPTION`, `FIRE_CENTRE` (a numeric code, 2-7 in practice - see below), `ZONE`, `FIRE_URL`, `FIRE_OF_NOTE_IND` | Open Government Licence – British Columbia | Confirmed |
 | `bc_fire_perimeters` | BC Wildfire Service, current fire perimeters (`WHSE_LAND_AND_NATURAL_RESOURCE.PROT_CURRENT_FIRE_POLYS_SP`) | WFS 2.0, same server | `FIRE_NUMBER` (used to match perimeters to fires; perimeters without it are always shown) | OGL – BC | Confirmed |
 | `bc_evac_orders` | EMCR, Evacuation Orders and Alerts | ArcGIS REST FeatureServer layer 0 (`services6.arcgis.com/ubm4tcTYICKBpist/...`), `f=geojson`, paged | `EVENT_TYPE` (must contain "fire" to count as wildfire), `ORDER_ALERT_STATUS` (Order, Alert, All Clear), `ORDER_ALERT_NAME`, `ISSUING_AGENCY`, `MULTI_SOURCED_HOMES`, `MULTI_SOURCED_POPULATION`, `EVENT_START_DATE` and `DATE_MODIFIED` (epoch milliseconds) | OGL – BC | Confirmed |
-| `cwfis_hotspots` | Natural Resources Canada, CWFIS, `public:hotspots_last24hrs` | WFS at `cwfis.cfs.nrcan.gc.ca/geoserver/wfs`; the app keeps points inside a BC bounding box | Geometry only (a count is shown) | OGL – Canada (confirm on the CWFIS metadata page) | Confirmed |
+| `cwfis_hotspots` | Natural Resources Canada, CWFIS, `public:hotspots_last24hrs`, or its new name `public:hotspots_24h` | WFS at `cwfis.cfs.nrcan.gc.ca/geoserver/wfs`; the app keeps points inside a BC bounding box | Geometry only (a count is shown) | OGL – Canada (confirm on the CWFIS metadata page) | Confirmed |
 
 ### Fire centre codes: a trap worth documenting
 
@@ -45,7 +45,14 @@ but a mismatch there should be investigated, not silently trusted.
    `EVENT_TYPE` and `ORDER_ALERT_STATUS` values against the real data if that filter ever looks wrong.
 3. **Perimeter size.** If the perimeter layer grows to several MB, the daily snapshot will grow the
    repo. See "Repository size" in the README.
-4. **Hotspot filter.** The bounding box is applied after download. Watch for the national layer
+4. **Hotspot feed migration.** NRCan's server has returned 502 since 8 December 2026. Its
+   [data services guide](https://cwfis.cfs.nrcan.gc.ca/downloads/docs/en/how-tos/how-to-access-cwfis-data-services.pdf)
+   reports "significant outages" with "some services unavailable until January 2027", and says all
+   services will move to a new server, `https://geoserver.cwfif.nrcan.gc.ca/geoserver`. The app tries
+   the old and new layer names on the current server. If hotspots return only on the new server, change
+   `url` in `src/pipeline/sources.py`. The new name has not been tested against real data: when it is
+   first used, check that the count looks like 24 hours of detections, not a whole season.
+5. **Hotspot filter.** The bounding box is applied after download. Watch for the national layer
    becoming large enough to slow the request.
 
 ## Slow tier (curated by hand, watched weekly)

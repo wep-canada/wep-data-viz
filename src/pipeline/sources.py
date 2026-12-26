@@ -36,6 +36,7 @@ class SourceSpec:
     provider: str = "the data provider"  # plain-language name for a visitor, e.g. when its
                                           # live feed is down and the dashboard says why
     layer: str = ""                 # WFS typeNames
+    renamed_layer: str = ""         # WFS typeNames to try if the server no longer knows ``layer``
     where: str = "1=1"              # ArcGIS filter
     sort_keys: tuple[str, ...] = () # properties used to order features (stable diffs)
     bbox: tuple[float, float, float, float] | None = None
@@ -89,7 +90,10 @@ SOURCES: dict[str, SourceSpec] = {
         label="Satellite hotspots, last 24 h (BC)",
         kind="wfs",
         url="https://cwfis.cfs.nrcan.gc.ca/geoserver/wfs",
+        # NRCan is renaming this layer as it moves to a new system (see docs/sources.md). The old
+        # name stays first because it is the one we have checked against real data.
         layer="public:hotspots_last24hrs",
+        renamed_layer="public:hotspots_24h",
         provider="Natural Resources Canada",
         licence=OGL_CANADA,
         licence_url=OGL_CANADA_URL,

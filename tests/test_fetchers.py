@@ -133,3 +133,46 @@ def test_registry_is_complete():
         assert spec.url.startswith("https://") and spec.licence_url.startswith("https://")
         assert spec.landing_page.startswith("https://")
         assert (spec.layer or spec.kind == "arcgis")
+
+
+def _hotspots(get):
+    from pipeline.sources import SOURCES
+    return fetchers.fetch_source(SOURCES["cwfis_hotspots"], get=get)
+
+
+def test_a_renamed_layer_is_tried_when_the_server_no_longer_knows_the_old_name():
+    asked = []
+
+    def get(url, params):
+        asked.append(params["typeNames"])
+        if params["typeNames"] == "public:hotspots_last24hrs":
+            raise FetchError("400 unknown layer")
+        return {"features": [{"id": "h.1", "geometry": {"type": "Point", "coordinates": [-121.5, 50.2]}}]}
+    assert len(_hotspots(get)["features"]) == 1
+    assert asked == ["public:hotspots_last24hrs", "public:hotspots_24h"]
+
+
+def test_the_new_name_is_not_tried_when_the_whole_server_is_down():
+    asked = []
+
+    def get(url, params):
+        asked.append(params["typeNames"])
+        raise FetchError("502 Bad Gateway", server_down=True)
+    with pytest.raises(FetchError):
+        _hotspots(get)
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("status, down", [(502, True), (503, True), (400, False), (404, False)])
+def test_http_errors_say_whether_the_server_is_down(status, down):
+    import requests
+    from core.http import get_json
+
+    class Session:
+        def get(self, url, **kwargs):
+            response = requests.Response()
+            response.status_code, response.url = status, url
+            return response
+    with pytest.raises(FetchError) as caught:
+        get_json("https://example.invalid", retries=0, session=Session())
+    assert caught.value.server_down is down

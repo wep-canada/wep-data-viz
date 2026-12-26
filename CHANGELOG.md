@@ -107,3 +107,6 @@ runs green in GitHub Actions).
 - "See on map" is also on the Active fires and Out of control tiles. It changes the filters to match
   the tile, so the map shows every fire the number counts, and names the fires while there are six or
   fewer. The link is hidden when the count is zero.
+
+- The hotspots feed also tries the layer's new name, `public:hotspots_24h`, if the server no longer knows
+  the old one, because NRCan is renaming it as part of a move to a new system. See `docs/sources.md`.

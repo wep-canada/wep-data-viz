@@ -157,7 +157,12 @@ def stable_sort(fc: dict, keys: tuple[str, ...]) -> dict:
 def fetch_source(spec: SourceSpec, *, get: GetJson = get_json) -> dict:
     """Fetch one source and return a tidy GeoJSON FeatureCollection in lon/lat."""
     if spec.kind == "wfs":
-        fc = fetch_wfs_geojson(spec.url, spec.layer, get=get)
+        try:
+            fc = fetch_wfs_geojson(spec.url, spec.layer, get=get)
+        except FetchError as exc:
+            if not spec.renamed_layer or exc.server_down:
+                raise
+            fc = fetch_wfs_geojson(spec.url, spec.renamed_layer, get=get)
     elif spec.kind == "arcgis":
         fc = fetch_arcgis_geojson(spec.url, where=spec.where, get=get)
     else:
