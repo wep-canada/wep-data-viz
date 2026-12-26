@@ -423,6 +423,29 @@ def test_see_on_map_pins_only_the_chosen_notices(points):
     assert _pins(fmap) == []
 
 
+def test_see_on_map_names_fires_only_while_there_are_few(points):
+    ooc = points[points["status"] == "Out of Control"]
+    assert len(mapview.fire_places(points, "ooc")) == len(ooc)
+    assert len(mapview.fire_places(points, "active")) == int(points["is_active"].sum())
+
+    def pins(shown, focus):
+        fmap = mapview.build_map(points=shown, perimeters_fc=fc("bc_fire_perimeters"), focus=focus,
+                                 evac_fc=fc("bc_evac_orders"), hotspots_fc=fc("cwfis_hotspots"),
+                                 layers=set(mapview.DEFAULT_LAYERS), mode="light")
+        return [p.title for p in _pins(fmap)]
+    few = ooc.head(3).copy()
+    few.iloc[0, few.columns.get_loc("name")] = few.iloc[0]["fire_number"]     # an unnamed fire
+    assert pins(few, "ooc") == [f"Fire {few.iloc[0]['fire_number']}", *few["name"].iloc[1:]]
+    assert len(points) > mapview.MAX_LABELLED_PINS and pins(points, "active") == []
+
+
+def test_close_neighbours_get_their_labels_on_opposite_sides():
+    def at(lat, lon):
+        return {"lat": lat, "lon": lon}
+    assert mapview.crowded([at(58.0, -122.0), at(58.1, -121.9), at(51.0, -121.0)], 5) == [False, True, False]
+    assert mapview.crowded([at(58.0, -122.0), at(58.1, -121.9)], 11) == [False, False]   # zoomed in: room for both
+
+
 def test_view_for_fits_the_places():
     places = mapview.evac_places(fc("bc_evac_orders"), "Order")
     (lat, lon), zoom = mapview.view_for(places)
@@ -433,7 +456,7 @@ def test_view_for_fits_the_places():
 
 
 def test_place_names_from_the_feed_are_escaped():
-    pin = mapview._place_pin({"label": "<script>x</script>", "lat": 50, "lon": -120}, "Order", True)
+    pin = mapview._place_pin({"label": "<script>x</script>", "lat": 50, "lon": -120}, "order", "Evacuation order")
     assert "<script>" not in pin.icon.html and "&lt;script&gt;" in pin.icon.html
 
 

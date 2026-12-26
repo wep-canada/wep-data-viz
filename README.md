@@ -17,7 +17,7 @@ Design goals: public and transparent, cheap to run alone, and honest about how o
 | **Daily** | Snapshots of the live feeds, `data/freshness.json`, one row per day in `data/history/daily_summary.parquet` | GitHub Action `daily-refresh` runs `python -m pipeline.run` and commits. The commit redeploys the app. | Daily |
 | **Slow** | Season totals, cultural fire, FireSmart, ISC evacuees, and other figures published as text | You edit `data/curated/indicators.csv`. A weekly GitHub Action fingerprints the source pages and opens an issue when one changes. | Yearly, prompted weekly |
 
-Every panel shows an "as of" time and flags itself Fresh, Degraded, Stale, or No data. If a source
+Every panel shows an "as of" time and flags itself Up to date, Last update missed, Not updating, or No data. If a source
 changes shape or goes down, the dashboard keeps the last good data, says so, and the daily job fails
 loudly so you get an email.
 

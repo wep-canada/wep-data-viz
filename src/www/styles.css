@@ -141,12 +141,17 @@ body {
 @container (min-width: 1300px) { .kpi-row-headline { grid-template-columns: repeat(6, 1fr); } }
 
 /* Pins dropped by "See on map". Orders are solid and alerts dashed, as in the legend. */
-.leaflet-div-icon:has(.evac-pin) { background: none; border: 0; }
-.evac-pin { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--wd-critical);
+.leaflet-div-icon:has(.map-pin) { background: none; border: 0; }
+.map-pin { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--wd-critical);
             background: color-mix(in srgb, var(--wd-critical) 25%, transparent); }
-.evac-pin-alert { border-color: var(--wd-warning); border-style: dashed;
+.map-pin-alert { border-color: var(--wd-warning); border-style: dashed;
                   background: color-mix(in srgb, var(--wd-warning) 25%, transparent); }
-.evac-pin-label { position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
+.map-pin-label.above { top: auto; bottom: 26px; }
+/* A fire keeps its own coloured marker; this is just a ring and a name around it, and lets
+   clicks through so the fire's details still open. */
+.map-pin-fire { border: 2px solid var(--wd-text-2); background: none; }
+.leaflet-div-icon:has(.map-pin-fire) { pointer-events: none !important; }
+.map-pin-label { position: absolute; top: 26px; left: 50%; transform: translateX(-50%);
                   white-space: nowrap; padding: 0.1rem 0.45rem; border-radius: 4px;
                   background: var(--wd-surface); border: 1px solid var(--wd-border);
                   color: var(--wd-text); font-size: 0.8rem; font-weight: 600; }
@@ -182,6 +187,9 @@ body {
 .sources-table { --bs-table-bg: transparent; --bs-table-color: var(--wd-text);
                  --bs-table-border-color: var(--wd-border); font-size: 0.9rem; }
 .sources-table a, .sources-page a { color: var(--wd-accent); }
+.sources-table th:nth-child(1) { width: 26%; }
+.sources-table th:nth-child(2) { width: 42%; }
+.sources-table td .pill-icon { vertical-align: -0.15rem; }
 .sources-table th { color: var(--wd-text-2); font-weight: 600; }
 
 /* Keyboard focus that is always visible */

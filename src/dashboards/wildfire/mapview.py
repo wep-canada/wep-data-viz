@@ -39,6 +39,9 @@ from core.theme import tokens
 BC_CENTER = (54.5, -125.5)
 BC_ZOOM = 5
 FOCUS_MAX_ZOOM = 11        # "See on map" for a single small area: close, but with a town or two in view
+FIRE_FOCUS = ("active", "ooc")
+EVAC_FOCUS = ("Order", "Alert")
+FIRE_MAX_ZOOM = 9          # the same for a single fire: a big one can be 40 km across
 MAX_LABELLED_PINS = 6      # more pins than this and their name labels would overlap
 
 # (minimum hectares, marker radius in px): marker size grows with fire size.
@@ -190,7 +193,30 @@ def evac_places(fc: dict, status: str) -> list[dict]:
              "bounds": p["bounds"]} for p in found]
 
 
-def view_for(places: list[dict]) -> tuple[tuple[float, float], int]:
+def fire_places(points: pd.DataFrame, focus: str) -> list[dict]:
+    """The fires behind a headline tile: every active one, or only those out of control."""
+    keep = points["status"] == "Out of Control" if focus == "ooc" else points["status"] != "Out"
+    return [{"label": r.name if r.name != r.fire_number else f"Fire {r.fire_number}",
+             "lat": r.lat, "lon": r.lon, "bounds": (r.lat, r.lon, r.lat, r.lon)}
+            for r in points[keep].dropna(subset=["lat", "lon"])[["name", "fire_number", "lat", "lon"]]
+            .itertuples(index=False)]
+
+
+def _mercator(lat: float) -> float:
+    return math.degrees(math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
+
+
+def crowded(places: list[dict], zoom: int) -> list[bool]:
+    """Which places need their label above the pin, not below, to miss a neighbour's label."""
+    px = 256 * 2 ** zoom / 360                    # screen pixels per degree at this zoom
+    at = [(p["lon"] * px, _mercator(p["lat"]) * px) for p in places]
+    up: list[bool] = []
+    for i, (x, y) in enumerate(at):
+        up.append(any(not up[j] and abs(x - at[j][0]) < 130 and abs(y - at[j][1]) < 26 for j in range(i)))
+    return up
+
+
+def view_for(places: list[dict], max_zoom: int = FOCUS_MAX_ZOOM) -> tuple[tuple[float, float], int]:
     """Map centre and zoom that fit every place, or the whole-BC view if there are none.
 
     Worked out here rather than with ipyleaflet's ``fit_bounds``, which steps the zoom one
@@ -200,27 +226,25 @@ def view_for(places: list[dict]) -> tuple[tuple[float, float], int]:
     if not places:
         return BC_CENTER, BC_ZOOM
 
-    def mercator(lat: float) -> float:
-        return math.degrees(math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)))
-
     south, west = min(p["bounds"][0] for p in places), min(p["bounds"][1] for p in places)
     north, east = max(p["bounds"][2] for p in places), max(p["bounds"][3] for p in places)
     centre = ((south + north) / 2, (west + east) / 2)
     width, height = 340, 400                      # px of map to fit into (the map is 560 tall)
     zooms = [math.log2(px * 360 / (256 * span))
-             for px, span in ((width, east - west), (height, mercator(north) - mercator(south)))
+             for px, span in ((width, east - west), (height, _mercator(north) - _mercator(south)))
              if span > 0]
-    return centre, max(BC_ZOOM - 1, min([FOCUS_MAX_ZOOM, *(math.floor(z) for z in zooms)]))
+    return centre, max(BC_ZOOM - 1, min([max_zoom, *(math.floor(z) for z in zooms)]))
 
 
-def _place_pin(place: dict, status: str, labelled: bool) -> Marker:
+def _place_pin(place: dict, kind: str, what: str, labelled: bool = True,
+               above: bool = False) -> Marker:
+    """``kind`` picks the pin's look (``.map-pin-<kind>``), ``what`` is its spoken description."""
     # Feed text goes into raw HTML here, so it has to be escaped.
-    label = f'<span class="evac-pin-label">{escape(place["label"])}</span>' if labelled else ""
-    icon = DivIcon(html=f'<span class="evac-pin evac-pin-{status.lower()}"></span>{label}',
+    label = f'<span class="map-pin-label{" above" if above else ""}">{escape(place["label"])}</span>' if labelled else ""
+    icon = DivIcon(html=f'<span class="map-pin map-pin-{kind}"></span>{label}',
                    icon_size=[22, 22], icon_anchor=[11, 11])
     return Marker(location=(place["lat"], place["lon"]), icon=icon, draggable=False,
-                  title=place["label"], alt=f"Evacuation {status.lower()}: {place['label']}",
-                  name=f"Evacuation {status.lower()} pin")
+                  title=place["label"], alt=f"{what}: {place['label']}", name=f"{what} pin")
 
 
 def new_map(mode: str) -> Map:
@@ -295,11 +319,20 @@ def _build_overlays(*, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict,
                     layer.on_click(handler)
                 overlays.append(layer)
 
-    if focus:
+    if focus in FIRE_FOCUS and "fires" in layers:
+        # Fires already have markers, so these only name them - and only while there are few
+        # enough to read. They follow the filters, like the markers they sit on.
+        places = fire_places(points, focus)
+        if len(places) <= MAX_LABELLED_PINS:
+            above = crowded(places, view_for(places, FIRE_MAX_ZOOM)[1])
+            overlays += [_place_pin(p, "fire", "Fire", above=up) for p, up in zip(places, above)]
+    elif focus in EVAC_FOCUS:
         # Many evacuation areas are a few hundred metres across - a pixel or two at any zoom
         # that fits more than one of them - so "See on map" pins them at a fixed size.
         places = evac_places(evac_fc, focus)
-        overlays += [_place_pin(p, focus, len(places) <= MAX_LABELLED_PINS) for p in places]
+        overlays += [_place_pin(p, focus.lower(), f"Evacuation {focus.lower()}",
+                                len(places) <= MAX_LABELLED_PINS, above=up)
+                     for p, up in zip(places, crowded(places, view_for(places)[1]))]
     return overlays
 
 
@@ -308,8 +341,8 @@ def update_layers(fmap: Map, *, points: pd.DataFrame, perimeters_fc: dict, evac_
                   on_select: Callable[[str], None] | None = None,
                   focus: str | None = None) -> None:
     """Replace ``fmap``'s overlay layers in place. ``on_select(fire_number)`` is called
-    when a fire marker is clicked. ``focus`` ("Order" or "Alert") pins and names those
-    evacuation areas.
+    when a fire marker is clicked. ``focus`` is the headline tile whose "See on map" was
+    used, if any: its fires (``FIRE_FOCUS``) or evacuation areas (``EVAC_FOCUS``) get named.
 
     The base tile layer is left alone unless ``mode`` (light/dark) changed, in which case
     its URL is swapped rather than replacing the layer. Reassigning ``fmap.layers`` once,
@@ -329,7 +362,8 @@ def update_layers(fmap: Map, *, points: pd.DataFrame, perimeters_fc: dict, evac_
 
 def build_map(*, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict, hotspots_fc: dict,
               layers: set[str], mode: str,
-              on_select: Callable[[str], None] | None = None) -> Map:
+              on_select: Callable[[str], None] | None = None,
+              focus: str | None = None) -> Map:
     """Build a map with its overlay layers already in place, in one call.
 
     Convenient for tests and other one-shot callers. The live app instead keeps a single
@@ -338,7 +372,7 @@ def build_map(*, points: pd.DataFrame, perimeters_fc: dict, evac_fc: dict, hotsp
     """
     fmap = new_map(mode)
     update_layers(fmap, points=points, perimeters_fc=perimeters_fc, evac_fc=evac_fc,
-                  hotspots_fc=hotspots_fc, layers=layers, mode=mode, on_select=on_select)
+                  hotspots_fc=hotspots_fc, layers=layers, mode=mode, on_select=on_select, focus=focus)
     return fmap
 
 

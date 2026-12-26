@@ -16,6 +16,24 @@ from pipeline.sources import SOURCES
 from pipeline.watch import PAGES
 
 
+def status_text(entry: dict | None, status: dict, provider: str) -> str:
+    """When this source was last saved and, if it can't be refreshed, whose feed is down.
+
+    The raw error is deliberately not shown: it means nothing to a visitor. Whoever runs
+    the pipeline gets it in the failure email and in ``data/freshness.json``.
+    """
+    last_success = freshness.parse_iso((entry or {}).get("last_success"))
+    if last_success is None:
+        return ""
+    if status["state"] == "fresh":
+        return f"Saved {freshness.humanize_age(status['age'])}"
+    text = f"Last saved {freshness.format_date(last_success)}."
+    if (entry or {}).get("last_error"):
+        text += (f" {provider}'s feed has been unavailable since then. "
+                 "We check it every day and will update this once it's back.")
+    return text
+
+
 def source_rows(manifest: dict, now: datetime | None = None) -> list[dict]:
     rows = []
     for key, spec in SOURCES.items():
@@ -27,9 +45,8 @@ def source_rows(manifest: dict, now: datetime | None = None) -> list[dict]:
             "licence": spec.licence,
             "licence_url": spec.licence_url,
             "state": status["state"],
-            "text": status["text"],
+            "text": status_text(entry, status, spec.provider),
             "rows": (entry or {}).get("rows"),
-            "error": (entry or {}).get("last_error"),
         })
     return rows
 
@@ -37,14 +54,13 @@ def source_rows(manifest: dict, now: datetime | None = None) -> list[dict]:
 def _row_ui(row: dict):
     return ui.tags.tr(
         ui.tags.td(ui.a(row["label"], href=row["landing_page"], target="_blank", rel="noopener")),
-        ui.tags.td(ui.a(row["licence"], href=row["licence_url"], target="_blank", rel="noopener")),
         ui.tags.td(
             ui.span(STATE_ICON[row["state"]], {"aria-hidden": "true"}, class_=f"pill-icon st-{row['state']}"),
             ui.strong(STATE_LABEL[row["state"]]),
-            f" · {row['text']}",
+            f" · {row['text']}" if row["text"] else "",
         ),
         ui.tags.td("" if row["rows"] is None else f"{row['rows']:,}"),
-        ui.tags.td(row["error"] or ""),
+        ui.tags.td(ui.a(row["licence"], href=row["licence_url"], target="_blank", rel="noopener")),
     )
 
 
@@ -79,14 +95,14 @@ def sources_server(input, output, session):
     def snapshot_table():
         m = manifest()
         generated = freshness.parse_iso(m.get("generated_at"))
-        note = (f"Last pipeline run: {freshness.humanize_age(freshness.utcnow() - generated)}."
-                if generated else "The pipeline has not run yet.")
+        note = (f"Last daily check: {freshness.humanize_age(freshness.utcnow() - generated)}."
+                if generated else "The first daily check has not run yet.")
         return ui.div(
             ui.p(note, class_="side-note"),
-            ui.tags.table(
+            ui.div(ui.tags.table(
                 ui.tags.thead(ui.tags.tr(*[ui.tags.th(h) for h in
-                                           ("Source", "Licence", "Daily snapshot", "Features", "Last error")])),
+                                           ("Source", "Status", "Records", "Licence")])),
                 ui.tags.tbody(*[_row_ui(r) for r in source_rows(m)]),
                 class_="table sources-table",
-            ),
+            ), class_="table-responsive"),
         )

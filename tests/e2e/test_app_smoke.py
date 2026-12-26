@@ -263,12 +263,26 @@ def test_reset_map_view_clears_the_selected_fire(new_page, server):
 
 def test_see_on_map_pins_the_evacuation_orders_until_reset(new_page, server):
     page, problems = open_page(new_page, server)
-    assert page.locator(".evac-pin").count() == 0
+    assert page.locator(".map-pin").count() == 0
     page.get_by_role("link", name="See evacuation orders on the map").click()
-    page.wait_for_selector(".evac-pin-order", timeout=10000)
-    assert page.locator(".evac-pin-label").all_inner_texts() == ["Synthetic Area A", "Synthetic Area B"]
+    page.wait_for_selector(".map-pin-order", timeout=10000)
+    assert page.locator(".map-pin-label").all_inner_texts() == ["Synthetic Area A", "Synthetic Area B"]
     page.get_by_role("link", name="Reset map view").click()
-    page.wait_for_function("!document.querySelector('.evac-pin')", timeout=10000)
+    page.wait_for_function("!document.querySelector('.map-pin')", timeout=10000)
+    assert real_problems(problems) == []
+
+
+def test_see_on_map_for_fires_shows_every_fire_the_tile_counts(new_page, server):
+    page, problems = open_page(new_page, server)
+    tile = page.locator(".kpi", has_text="Out of control").locator(".kpi-value")
+    out_of_control = tile.inner_text().replace("!", "").strip()
+    page.get_by_role("link", name="See out of control fires on the map").click()
+    page.wait_for_function(
+        "n => document.querySelector('.map-note').innerText.startsWith(`Showing ${n} of 24 active fires`)",
+        arg=out_of_control, timeout=15000)
+    assert chip_labels(page) == ["All centres", "Out of Control", "All causes"]
+    page.get_by_role("link", name="See active fires on the map").click()      # the page opens filtered
+    page.wait_for_function("document.body.innerText.includes('Showing all 24 active fires')", timeout=15000)
     assert real_problems(problems) == []
 
 

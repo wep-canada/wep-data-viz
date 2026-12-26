@@ -19,24 +19,38 @@ NOTICE = (
 )
 
 
-# Which evacuation notices a tile's "See on map" link pins, and the link's input id.
-EVAC_FOCUS = {"orders": ("Order", "see_orders"), "alerts": ("Alert", "see_alerts")}
+# What each headline tile's "See on map" link shows: the map focus (see ``mapview``), the
+# link's input id, and what it is called for a screen reader.
+MAP_LINKS = {
+    "active": ("active", "see_active", "active fires"),
+    "ooc": ("ooc", "see_ooc", "out of control fires"),
+    "orders": ("Order", "see_orders", "evacuation orders"),
+    "alerts": ("Alert", "see_alerts", "evacuation alerts"),
+}
 
 
-def kpi_places(kpi: kpi_calc.Kpi) -> list:
-    """The "where, and how recent" lines of an evacuation tile."""
-    if not kpi.places:
+def see_on_map(kpi: kpi_calc.Kpi) -> list:
+    """The tile's "See on map" link, or nothing if it has no places to show."""
+    if kpi.key not in MAP_LINKS or kpi.value in ("0", kpi_calc.DASH):
         return []
+    _, link_id, what = MAP_LINKS[kpi.key]
+    map_card = module.resolve_id("fire_map_card")
+    return [ui.input_action_link(link_id, "See on map",
+                                 onclick=f"document.getElementById('{map_card}').scrollIntoView()",
+                                 aria_label=f"See {what} on the map")]
+
+
+def kpi_details(kpi: kpi_calc.Kpi) -> list:
+    """The lines under a tile's number: what it means, where, how recent, and the map link."""
+    link = see_on_map(kpi)
+    if not kpi.places:
+        return [ui.div(kpi.sub, *([" · ", *link] if link else []), class_="kpi-sub")]
     where = [" · ".join(kpi.places)]
     if kpi.more_places:
         where += [" ", ui.a(f"+ {kpi.more_places} more", href=f"#{module.resolve_id('evac_table_card')}")]
-    status, link_id = EVAC_FOCUS[kpi.key]
-    map_card = module.resolve_id("fire_map_card")
-    link = ui.input_action_link(link_id, "See on map",
-                                onclick=f"document.getElementById('{map_card}').scrollIntoView()",
-                                aria_label=f"See evacuation {status.lower()}s on the map")
     updated = [f"Last updated {kpi.updated} · "] if kpi.updated else []
-    return [ui.div(*where, class_="kpi-places"), ui.div(*updated, link, class_="kpi-sub")]
+    return [ui.div(kpi.sub, class_="kpi-sub"), ui.div(*where, class_="kpi-places"),
+            ui.div(*updated, *link, class_="kpi-sub")]
 
 
 def kpi_tile(kpi: kpi_calc.Kpi):
@@ -56,8 +70,7 @@ def kpi_tile(kpi: kpi_calc.Kpi):
     return ui.div(
         ui.div(kpi.label, class_="kpi-label"),
         value,
-        ui.div(kpi.sub, class_="kpi-sub"),
-        *kpi_places(kpi),
+        *kpi_details(kpi),
         class_="kpi",
     )
 
@@ -217,7 +230,7 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         return data.load_all()
 
     selected_fire = reactive.Value(None)   # fire number of the fire clicked on the map
-    evac_focus = reactive.Value(None)      # "Order"/"Alert" after a tile's "See on map", else None
+    map_focus = reactive.Value(None)       # set by a tile's "See on map" (see MAP_LINKS), else None
     defaults_applied = reactive.Value(False)   # the one-time starting filter, not re-applied later
 
     @reactive.calc
@@ -259,12 +272,12 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
     for _input_id in ("centres", "statuses", "causes"):
         _keep_all_exclusive(_input_id)
 
-    def _show_all_fires():
+    def _show_all_fires(status: str = filters.ALL):
         # The starting default narrows the view (see `default_selection` above), but "all
         # fires, no restriction" stays one click away rather than requiring each of the four
         # filters to be cleared by hand.
         ui.update_selectize("centres", selected=[filters.ALL])
-        ui.update_selectize("statuses", selected=[filters.ALL])
+        ui.update_selectize("statuses", selected=[status])
         ui.update_selectize("causes", selected=[filters.ALL])
         ui.update_select("min_size", selected="0")
 
@@ -355,29 +368,36 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
         # panel and flies the same Map widget back to its starting centre/zoom (no rebuild,
         # same reasoning as `_update_map_layers` below: mutate the existing widget in place).
         selected_fire.set(None)
-        evac_focus.set(None)
+        map_focus.set(None)
         fmap = map_widget()
         fmap.center = mapview.BC_CENTER
         fmap.zoom = mapview.BC_ZOOM
 
-    def _focus_evacuations(status: str):
-        evac_focus.set(status)
-        layers = list(input.layers() or ())
-        if "evacuations" not in layers:           # the visitor asked to see them, so show them
-            ui.update_checkbox_group("layers", selected=[*layers, "evacuations"])
-        fmap = map_widget()
-        fmap.center, fmap.zoom = mapview.view_for(
-            mapview.evac_places(live().fc("bc_evac_orders"), status))
+    def _see_on_map(key: str):
+        focus, link_id, _ = MAP_LINKS[key]
+        is_fires = focus in mapview.FIRE_FOCUS
 
-    @reactive.effect
-    @reactive.event(input.see_orders)
-    def _see_orders():
-        _focus_evacuations("Order")
+        @reactive.effect
+        @reactive.event(input[link_id])
+        def _():
+            map_focus.set(focus)
+            layer = "fires" if is_fires else "evacuations"
+            layers = list(input.layers() or ())
+            if layer not in layers:               # the visitor asked to see them, so show them
+                ui.update_checkbox_group("layers", selected=[*layers, layer])
+            if is_fires:
+                # The tile counts the whole province, so the filters have to match it or the
+                # map would show fewer fires than the number that was just clicked.
+                _show_all_fires("Out of Control" if focus == "ooc" else filters.ALL)
+                ui.update_switch("include_out", value=False)
+                view = mapview.view_for(mapview.fire_places(live().points, focus), mapview.FIRE_MAX_ZOOM)
+            else:
+                view = mapview.view_for(mapview.evac_places(live().fc("bc_evac_orders"), focus))
+            fmap = map_widget()
+            fmap.center, fmap.zoom = view
 
-    @reactive.effect
-    @reactive.event(input.see_alerts)
-    def _see_alerts():
-        _focus_evacuations("Alert")
+    for _key in MAP_LINKS:
+        _see_on_map(_key)
 
     @reactive.effect
     def _update_map_layers():
@@ -391,7 +411,7 @@ def wildfire_server(input, output, session, mode: Callable[[], str]):
             layers=set(input.layers() or ()),
             mode=mode(),
             on_select=selected_fire.set,
-            focus=evac_focus(),
+            focus=map_focus(),
         )
 
     @render_widget

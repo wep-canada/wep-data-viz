@@ -98,3 +98,12 @@ runs green in GitHub Actions).
 - The line under the map now says how many fires the filters are hiding ("Showing 1 of 4 active
   fires, based on your filters") with its own "Show all fires" link. The page opens filtered on
   purpose, but the headline tile counts the whole province, so the two could look contradictory.
+
+- The Data and sources page no longer shows raw errors to visitors. A source that is down says when it
+  was last saved, whose feed is unavailable, and that it is checked daily; the technical error stays in
+  `data/freshness.json` and the failure email. "Features" is now "Records", and licence comes last.
+- Freshness labels are now "Up to date", "Not updating" and "Last update missed" (were "Fresh", "Stale"
+  and "Last refresh failed"), on this page and on the Overview pills.
+- "See on map" is also on the Active fires and Out of control tiles. It changes the filters to match
+  the tile, so the map shows every fire the number counts, and names the fires while there are six or
+  fewer. The link is hidden when the count is zero.
