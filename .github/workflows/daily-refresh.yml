@@ -32,7 +32,9 @@ jobs:
         working-directory: src
         env:
           WEPDASH_CONTACT: ${{ github.server_url }}/${{ github.repository }}
-        run: python -m pipeline.run
+        run: |
+          set -o pipefail
+          python -m pipeline.run 2>&1 | tee "$GITHUB_WORKSPACE/refresh-output.txt"
         continue-on-error: true       # still commit whatever did succeed
 
       - name: Commit changes
@@ -47,7 +49,27 @@ jobs:
             git push
           fi
 
-      - name: Fail the run if any source failed (so you get an email)
+      # GitHub's own failure email for a *scheduled* workflow goes to whoever's account last
+      # edited this file's cron line below - not necessarily anyone who actually watches this
+      # project (that's exactly how cwfis_hotspots 502ing for two weeks went unnoticed: this
+      # repo's cron line was last touched by the shared wep-canada-admin identity, not a
+      # personal inbox). Emailing directly here doesn't depend on GitHub's notification
+      # routing or on who owns which account.
+      - name: Email on failure
+        if: steps.refresh.outcome == 'failure'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          username: ${{ secrets.ALERT_GMAIL_USER }}
+          password: ${{ secrets.ALERT_GMAIL_APP_PASSWORD }}
+          from: WEP wildfire dashboard <${{ secrets.ALERT_GMAIL_USER }}>
+          to: ruthyankson357@gmail.com
+          subject: "WEP wildfire dashboard: daily data refresh failed (${{ github.run_id }})"
+          body: file://refresh-output.txt
+          attachments: data/freshness.json
+
+      - name: Fail the run if any source failed (so the Actions tab shows it too)
         if: steps.refresh.outcome == 'failure'
         run: |
           echo "One or more sources failed. See the 'Refresh data' step and data/freshness.json."
