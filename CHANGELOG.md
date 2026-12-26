@@ -63,3 +63,13 @@ runs green in GitHub Actions).
   softer "ember" token (`core/theme.py`): a milder, more golden orange than the categorical
   `orange` used elsewhere in the app for literal fire status (the map, the legend, the AI
   assistant button), which read too vivid/saturated for plain data bars.
+
+- Reworded the freshness pill shown when a live feed is down and the dashboard falls back to
+  its last saved snapshot. It used to say "Snapshot. Updated 17 d ago (live fetch failed)" -
+  accurate, but it reads like our own system broke, buries the one fact a visitor actually
+  needs (how old is this?) in a relative "d ago", and never says whose fault it is. It now
+  says, for example: "Showing data from Dec 8, 2026. Natural Resources Canada's feed has been
+  unavailable since then. We'll refresh automatically once it's back." - the real calendar
+  date, attributed plainly to the actual outside source (new `SourceSpec.provider` field, one
+  per source), with a reassurance that nothing needs to be done about it. Added
+  `freshness.format_date()` for the calendar-date formatting.

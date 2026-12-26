@@ -39,6 +39,12 @@ def parse_iso(value: str | None) -> datetime | None:
         return None
 
 
+def format_date(dt: datetime) -> str:
+    """A plain calendar date for a visitor, e.g. "Dec 8, 2026" - no platform-specific
+    strftime flag (``%-d``/``%#d``) needed to drop the zero-padding on the day."""
+    return f"{dt:%b} {dt.day}, {dt:%Y}"
+
+
 def humanize_age(delta: timedelta) -> str:
     secs = max(int(delta.total_seconds()), 0)
     if secs < 90:

@@ -33,6 +33,8 @@ class SourceSpec:
     licence: str
     licence_url: str
     landing_page: str
+    provider: str = "the data provider"  # plain-language name for a visitor, e.g. when its
+                                          # live feed is down and the dashboard says why
     layer: str = ""                 # WFS typeNames
     where: str = "1=1"              # ArcGIS filter
     sort_keys: tuple[str, ...] = () # properties used to order features (stable diffs)
@@ -53,6 +55,7 @@ SOURCES: dict[str, SourceSpec] = {
         licence=OGL_BC,
         licence_url=OGL_BC_URL,
         landing_page="https://www2.gov.bc.ca/gov/content/safety/wildfire-status/about-bcws/wildfire-statistics",
+        provider="the Government of British Columbia",
         sort_keys=("FIRE_NUMBER", "OBJECTID"),
     ),
     "bc_fire_perimeters": SourceSpec(
@@ -64,6 +67,7 @@ SOURCES: dict[str, SourceSpec] = {
         licence=OGL_BC,
         licence_url=OGL_BC_URL,
         landing_page="https://open.canada.ca/data/dataset/cdfc2d7b-c046-4bf0-90ac-4897232619e1",
+        provider="the Government of British Columbia",
         sort_keys=("FIRE_NUMBER", "OBJECTID"),
         coord_digits=4,
     ),
@@ -76,6 +80,7 @@ SOURCES: dict[str, SourceSpec] = {
         licence=OGL_BC,
         licence_url=OGL_BC_URL,
         landing_page="https://open.canada.ca/data/en/dataset/7efd46d0-b5d3-4dff-af80-d376c42aec33",
+        provider="the Government of British Columbia",
         sort_keys=("EMRG_OAA_SYSID", "OBJECTID"),
         coord_digits=4,
     ),
@@ -85,6 +90,7 @@ SOURCES: dict[str, SourceSpec] = {
         kind="wfs",
         url="https://cwfis.cfs.nrcan.gc.ca/geoserver/wfs",
         layer="public:hotspots_last24hrs",
+        provider="Natural Resources Canada",
         licence=OGL_CANADA,
         licence_url=OGL_CANADA_URL,
         landing_page="https://cwfis.cfs.nrcan.gc.ca/datamart",

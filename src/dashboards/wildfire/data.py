@@ -110,11 +110,20 @@ def layer_statuses(data: WildfireData, now: datetime | None = None) -> list[dict
             age = freshness.humanize_age(now - layer.fetched_at)
             out.append({"key": key, "label": spec.label, "state": "fresh", "text": f"Live, fetched {age}"})
         else:
-            status = freshness.status_for(manifest.get(key), now)
+            entry = manifest.get(key)
+            status = freshness.status_for(entry, now)
             state = "degraded" if status["state"] == "fresh" and layer.error else status["state"]
-            text = f"Snapshot. {status['text']}"
             if layer.error:
-                text += " (live fetch failed)"
+                # Named plainly and attributed to the source, not us - "fetch failed" reads
+                # like our own system broke, when the government feed behind it is what's
+                # actually down. The date is absolute, not just "17 d ago", since a visitor
+                # deciding whether to trust this number deserves the real last-good date.
+                last_success = freshness.parse_iso((entry or {}).get("last_success"))
+                date = freshness.format_date(last_success) if last_success else "an earlier date"
+                text = (f"Showing data from {date}. {spec.provider}'s feed has been "
+                        "unavailable since then. We'll refresh automatically once it's back.")
+            else:
+                text = status["text"]
             out.append({"key": key, "label": spec.label, "state": state, "text": text})
     return out
 

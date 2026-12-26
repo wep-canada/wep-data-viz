@@ -87,7 +87,8 @@ def test_layer_statuses(data_dir):
 
     stale = data.layer_statuses(d, now + timedelta(days=3))
     assert {s["state"] for s in stale} == {"stale"}
-    assert "Snapshot" in stale[0]["text"]
+    assert "Snapshot" not in stale[0]["text"]          # no internal jargon for a visitor
+    assert "Updated" in stale[0]["text"]
 
     live = data.LayerResult("bc_fire_points", {"features": []}, "live", now)
     d.layers["bc_fire_points"] = live
@@ -102,7 +103,12 @@ def test_layer_statuses_flag_a_failed_live_fetch(data_dir):
     d = data.load_all()
     d.layers["bc_fire_points"].error = "ConnectionError: down"
     first = data.layer_statuses(d)[0]
-    assert first["state"] == "degraded" and "live fetch failed" in first["text"]
+    assert first["state"] == "degraded"
+    # Plain language, attributed to the source, with a real calendar date - not "fetch failed".
+    assert "live fetch failed" not in first["text"] and "Snapshot" not in first["text"]
+    assert "Government of British Columbia" in first["text"]
+    assert "unavailable since then" in first["text"]
+    assert "Showing data from" in first["text"]
 
 
 def test_history_loader(data_dir):
